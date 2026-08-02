@@ -1,6 +1,6 @@
-# ADR-006: Per-sample reference plus a bounded-error 16-sample block fast path
+# ADR-006: Per-sample reference plus a bounded-error 8-sample midpoint block fast path
 
-- Status: accepted
+- Status: accepted (amended 2026-08-02 after Gate 1 measurement — see Amendment 1)
 - Date: 2026-08-02
 - Owners: coordinator
 - Affected model/schema/analyzer/profile versions: `cascade-klatt-v1`;
@@ -50,6 +50,12 @@ boundary, so the recursion is *identical* to the per-sample path, not merely clo
    reference — chosen.**
 
 ## Decision
+
+> **Superseded in part by Amendment 1 (below).** The sections from here to
+> "Rollback or migration" record the decision as originally taken, with a 16-sample block
+> evaluated at its leading edge. Gate 1 measurement changed both: the block is 8 samples
+> and is evaluated at its midpoint. The reasoning is preserved rather than rewritten,
+> because how the number was originally justified is the part worth remembering.
 
 - The repository keeps a **per-sample scalar reference implementation permanently**. It is
   never deleted, never bypassed in tests, and is the ground truth the fast path is measured
@@ -114,3 +120,58 @@ Two directions, neither silent:
 - **A faster equivalent is found** (e.g. vectorized per-sample coefficients): it may
   replace the block path only under a new ADR with the same evidence structure, and only
   bit-identically or under a new `model_version`.
+
+
+---
+
+## Amendment 1 — block length and evaluation point (2026-08-02)
+
+Gate 1's independent analytic suite measured the block path against the per-sample
+reference at the maximum dynamic-safe slopes and found **−62 dB relative RMS against this
+ADR's frozen −80 dB budget**, an ~18 dB miss. The agent that found it pinned the result as
+a strict `xfail` rather than silencing it, and reported that this ADR's original
+justification — "three to four orders of magnitude below acoustic tolerances" — was an
+argument about *formant-position* error and never supported a *waveform-RMS* number.
+
+That criticism is correct, and the budget could have been renegotiated on the strength of
+it. It was not, because the implementation could be fixed instead, and §11.10's tolerance
+governance exists to stop exactly the reflex of moving a threshold to meet a measurement.
+
+**Diagnosis.** The dominant error was not the coefficient staircase but a systematic lag.
+Evaluating coefficients at each block's leading edge holds every parameter at a value it
+last had up to a full block earlier, delaying the whole trajectory by half a block.
+Sweeping the evaluation point across the block confirmed it: the error minimizes sharply at
+the midpoint and grows symmetrically either side.
+
+| Evaluation point, `L_b = 16` | Relative RMS vs per-sample |
+|---|---:|
+| leading edge (offset 0) | −61.98 dB |
+| offset 4 | −68.29 dB |
+| **midpoint (offset 8)** | **−77.23 dB** |
+| offset 12 | −66.11 dB |
+
+**Decision.** Two changes, both normative:
+
+1. coefficients are evaluated at the block **midpoint** sample, not the leading edge;
+2. block length `L_b` is reduced from 16 to **8** samples.
+
+Midpoint evaluation alone reaches −77.2 dB, still short of −80. Together with `L_b = 8`
+the measured result is **−82.60 dB at 48 kHz and −81.59 dB at 44.1 kHz**, with max
+absolute difference 6.8e-5 and 9.1e-5 of the reference peak against the 1e-3 budget. The
+frozen budget is met on its own terms and is *not* revised.
+
+**Cost, stated plainly.** The fast path's advantage over the per-sample reference falls
+from about 3× to about 1.4× per section (43 ms versus 61 ms per second of audio at
+48 kHz). That is a real loss, accepted because a threshold met is worth more than 18 ms
+per section-second, and because the static path — which the overwhelming majority of the
+conformance corpus uses — is unaffected and orders of magnitude faster than either.
+
+**Consequence for the performance Definition-of-Done.** These measurements show that a
+*time-varying* five-section render costs roughly 0.2 s per second of audio per the block
+path, i.e. a real-time factor near 0.2 against the ≤ 0.10 target. Static renders meet the
+target comfortably. The dynamic shortfall is a genuine open item for Gate 6/PR 7 and is
+recorded as such rather than absorbed here; it is a property of a pure-Python inner loop,
+not of this ADR's block choice, and shortening the block did not cause it.
+
+**Static bit-identity is preserved.** For time-invariant parameters the static, block and
+per-sample paths remain bit-identical, verified after the change at both sample rates.

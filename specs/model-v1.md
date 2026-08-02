@@ -204,13 +204,20 @@ Three cadences exist, and which one applies to a quantity is part of its definit
 | Per sample | baseline `F0`, flutter, glottal phase and pulse value, `voicing_gain_db`, `aspiration_gain_db`, `output_gain_db` | Evaluated at every sample instant at that stage's rate |
 | Per block | stateful filter coefficients: the five cascade sections, and the tilt pole `a` | Evaluated at block-boundary instants and held for the block |
 
-The block grid is defined once, in base-rate time: block `j` begins at `t = 16j / fs`, for
-`j = 0, 1, 2, …` (block length 16 samples, ADR-006). The cascade evaluates its
-coefficients at those instants. The tilt filter runs at `fs_os` and evaluates its
-coefficient at **the same time instants**, i.e. every `16M` oversampled samples, so that
-one block grid governs the whole render. A trajectory knot landing mid-block takes effect
-at the next boundary — at most 15 base-rate samples (0.31 ms at 48 kHz) of latency, which
-is documented rather than compensated (ADR-006).
+The block grid is defined once, in base-rate time: block `j` spans `[8j/fs, 8(j+1)/fs)`
+for `j = 0, 1, 2, …` (block length `L_b = 8` samples, ADR-006). Coefficients for block `j`
+are evaluated at its **midpoint sample**, index `8j + 4`, not at its leading edge. The
+tilt filter runs at `fs_os` and evaluates its coefficient at **the same time instants**,
+i.e. every `8M` oversampled samples, so that one block grid governs the whole render.
+
+Midpoint evaluation is normative and is not a detail. Evaluating at the leading edge
+holds every parameter at a value it last had up to a full block earlier, which delays the
+entire trajectory by half a block; that systematic lag — not the staircase — dominates the
+block path's departure from the per-sample reference. Measured at the dynamic-safe slope
+caps, leading-edge evaluation gives −62.0 dB relative RMS and midpoint evaluation gives
+−82.6 dB from the identical block schedule. The residual latency of midpoint evaluation is
+at most ±4 base-rate samples (±0.083 ms at 48 kHz) and is unbiased in the mean.
+*(Coordinator amendment, 2026-08-02; see ADR-006 and `DECISIONS.md` D-036.)*
 
 The per-sample scalar reference path evaluates the same coefficients at every sample
 instead. It is retained permanently, it is the ground truth the block path is measured
@@ -1081,7 +1088,7 @@ With fixed parameters, `A` gives each section exactly unity DC gain, since
 - Each section holds its own `(y[n−1], y[n−2])`, initialized to zero at render start.
 - **State is preserved across coefficient updates.** Recomputing coefficients never
   touches state. This is the single most common source of clicks at knots.
-- Coefficients are evaluated on the 16-sample block grid on the production path and per
+- Coefficients are evaluated on the 8-sample midpoint block grid on the production path and per
   sample on the reference path (§3.3, ADR-006). For time-invariant parameters the two
   paths execute the same recursion and MUST agree bit-exactly.
 - A numerically stable direct-form or transposed-direct-form structure MUST be used, in
@@ -1209,10 +1216,29 @@ oversampled samples).
 ### 15.5 Convergence requirement
 
 8× output MUST converge to the 16× reference within the aliasing/convergence thresholds of
-the validation profile. Alignment for that comparison may compensate only the documented
-decimator delay and the declared edge trim. It MUST NOT fit or remove a global gain, a
-phase equalizer, or any spectral correction — the radiation normalization is exact by
-contract (§8.1), so a gain fit would be hiding a defect.
+the validation profile. Alignment for that comparison may compensate only *documented,
+analytic, parameter-free* delays, and the declared edge trim. It MUST NOT fit or remove a
+global gain, a phase equalizer, or any spectral correction — the radiation normalization is
+exact by contract (§8.1), so a gain fit would be hiding a defect.
+
+**Which delays are documented and analytic.** Two, not one:
+
+1. the decimator group delay `G` of §15.4, an exact integer number of oversampled samples;
+2. the radiation first difference of §8.1, which runs at `fs_os` and therefore carries a
+   group delay of exactly half an oversampled sample, `1/(2·fs_os)`. That value differs
+   between oversampling factors — 0.651 µs between `M = 8` and `M = 16` at `fs = 48 kHz` —
+   so two renders of the same voice at different factors are genuinely offset in time by a
+   known constant before any resampling error is considered.
+
+Failing to compensate (2) makes the comparison measure a time shift rather than the
+resampling behaviour it is meant to bound: at 1 kHz that shift alone contributes about
+−48 dB, which would swamp a −70 dB threshold and would be misread as a decimator defect.
+Compensating it is legitimate precisely because it is analytic and has no free parameter,
+which is the same reason `G` may be compensated. The compensation is a pure phase rotation
+of `exp(+j 2π f Δt)` with the analytic `Δt`; it MUST NOT alter any magnitude.
+
+*(Coordinator amendment, 2026-08-02, resolving a defect found during Gate 1 decimator
+verification; see `DECISIONS.md` D-037.)*
 
 ---
 
@@ -1322,7 +1348,7 @@ new `model_version`.
 | Flutter modulation frequencies | 12.7, 7.1, 4.7 Hz | §13 | [T, KK90] |
 | Flutter scaling divisors | `FL/50 × F0/100` ≡ `F0·FL/5000` | §5.1, §13 | [T, KK90] |
 | Cascade sections | 5, ascending formant order | §14.3 | [T, KLA80] |
-| Block length | 16 base-rate samples; block `j` at `t = 16j/fs` | §3.3 | [C, ADR-006] |
+| Block length | 8 base-rate samples; block `j` spans `[8j/fs, 8(j+1)/fs)`, coefficients evaluated at midpoint sample `8j+4` | §3.3 | [C, ADR-006] |
 | Oversampling factors | 4 (dev) / 8 (default) / 16 (reference) | §15.1 | [C, ADR-003] |
 | Decimator passband edge | `0.45 · fs` | §15.2 | [C] |
 | Decimator stopband edge | `0.50 · fs` | §15.2 | [C] |

@@ -53,12 +53,21 @@ are a cross-platform claim.
 
 - All engine arithmetic is IEEE-754 binary64. Reduced precision is not an option anywhere
   in the reference path, including intermediate accumulations.
-- CPython performs no fast-math reassociation and does not contract multiply-add pairs
-  into FMA on the source paths this project controls, so the source specification's
-  requirements to disable unsafe reassociation and freeze FMA contraction are satisfied by
-  construction rather than by a compiler flag. This is the one place where the Python
-  split (ADR-001) is *stronger* than the recommended compiled implementation, which would
-  have needed explicit flags to reach the same guarantee.
+- CPython's own arithmetic performs no fast-math reassociation and does not contract
+  multiply-add pairs into FMA, so any expression evaluated in Python is plainly rounded.
+- **Compiled dependencies are a different matter, and an earlier draft of this document
+  got it wrong.** Measurement during Gate 1 showed that SciPy 1.18.0 on arm64 compiles
+  `scipy.signal.lfilter`'s transposed-direct-form-II update *with* FMA contraction: the
+  emitted stream matches `fma(a, x, z0)` bit-for-bit and does not match the plainly
+  rounded form. Any claim that this project is FMA-free by construction is false.
+
+  The consequence is handled rather than assumed away. `klattwerk.model.resonator`
+  probes the installed build's multiply-add rounding profile once per process and rebuilds
+  filter state to match it, so chunked filtering with carried state is bit-identical to
+  filtering straight through *on whatever build is installed*. A build whose profile
+  matches neither candidate fails loudly instead of drifting quietly. This is why the
+  determinism claim is scoped to the designated reference build: the contraction policy of
+  a compiled dependency is not something a pure-Python project can freeze by decree.
 - Where NumPy may use pairwise or SIMD-blocked summation whose order depends on array
   size or alignment — `np.sum`, `np.mean`, `np.dot` — any reduction whose order is part of
   the contract must state so and use an explicitly ordered accumulation. Model-v1 already

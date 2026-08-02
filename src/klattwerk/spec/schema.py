@@ -35,6 +35,7 @@ from jsonschema.exceptions import ValidationError
 from klattwerk.spec.errors import SpecError, SpecErrorCode
 from klattwerk.spec.model import Trajectory
 
+
 def _locate_schema_dir() -> Path:
     """Find the JSON Schema directory in both a source checkout and an installed wheel.
 

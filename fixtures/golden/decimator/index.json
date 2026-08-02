@@ -1,0 +1,33 @@
+{
+  "artifact": "cascade-klatt-v1 decimator coefficients",
+  "design": {
+    "cutoff_edge_fraction_fs": 0.475,
+    "design_attenuation_db": 105.0,
+    "kaiser_beta": 10.61226,
+    "passband_edge_fraction_fs": 0.45,
+    "stopband_edge_fraction_fs": 0.5
+  },
+  "entries": {
+    "16": {
+      "file": "decimator-M16-v1.f64le.bin",
+      "group_delay_samples": 1082,
+      "sha256": "d552a736a03a6beba0d46749405cea5b734e7fa566d5d25b237ea7e52cf130c5",
+      "tap_count": 2165
+    },
+    "4": {
+      "file": "decimator-M4-v1.f64le.bin",
+      "group_delay_samples": 271,
+      "sha256": "89b4947b518c5dd797820c99fa83926c8cbc6f00600af5192fd69103d87c114b",
+      "tap_count": 543
+    },
+    "8": {
+      "file": "decimator-M8-v1.f64le.bin",
+      "group_delay_samples": 541,
+      "sha256": "70fe097f0585b0778481c45df9c3ef1bca9fd5f924811cfefa2dbad79bae7e25",
+      "tap_count": 1083
+    }
+  },
+  "format": "raw little-endian IEEE-754 binary64 (f64le)",
+  "model_version": "cascade-klatt-v1",
+  "spec": "specs/model-v1.md \u00a715.2\u2013\u00a715.3 (ADR-003)"
+}
