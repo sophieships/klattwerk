@@ -1,0 +1,80 @@
+# DECISIONS
+
+A running log of every decision that constrains someone else's work. One line each.
+
+This is **not** the ADR set. An ADR argues a decision — context, options, consequences, and
+what would have to be true to revisit it. This log is the index: it tells you *that* a
+question is settled, *when*, *by whom*, and where to read the argument if one was written.
+Many decisions here have no ADR because there was nothing to argue; they still bind.
+
+**Rules.**
+
+- Append only. A superseded decision is struck through and given a `superseded by` note; it
+  is never deleted. The history of what was believed is evidence.
+- A decision that changes audible output or a numeric contract requires an ADR *and* a
+  `model_version` or profile-version increment. Record both here.
+- "Decided by" is a role, not a preference: `coordinator`, `spec v0.2` (inherited from the
+  source specification, frozen at charter adoption), `owner` (repository owner), or a named
+  subsystem owner. If you cannot name who decided, it is not decided.
+- `Date` is the date the decision was recorded in this log.
+
+Legend: **A** = argued in an ADR · **S** = frozen by the source specification, adopted as
+written · **R** = repository-level choice made during Gate 0 with no ADR.
+
+---
+
+## Gate 0 — charter, semantics, and clean-room freeze
+
+| # | Date | Decision | Decided by | Kind | Reference |
+|---|---|---|---|---|---|
+| D-001 | 2026-08-02 | Public name is `klattwerk`; the codename `twerk` is retired and must not appear in any file except when discussing the source specification's own history | coordinator | A | ADR-005 |
+| D-002 | 2026-08-02 | Frozen public identifiers: renderer package and lab CLI `klattwerk`; conformance renderer CLI `klattwerk-render`; analyzer distribution `klattwerk-analysis` (import `klattwerk_analysis`, CLI `klattwerk-analyze`); validation CLI `klattwerk-validate` | coordinator | R | `docs/IMPLEMENTATION_PLAN.md` |
+| D-003 | 2026-08-02 | Schema identifier is `klattwerk.voice/v1`; model identifier is `cascade-klatt-v1`; the two version independently (`schema_version` governs serialization, `model_version` governs audible semantics) | coordinator | R | spec §5.3 |
+| D-004 | 2026-08-02 | Renderer and analyzer are both Python, in separate distributions, with the import boundary enforced by a failing-if-violated test rather than by convention | coordinator | A | ADR-001 |
+| D-005 | 2026-08-02 | PRNG is a project-owned `xoshiro256**` with SHA-256 named-stream derivation and checked-in test vectors; no third-party RNG whose sequence can move with a dependency version | coordinator | A | ADR-002 |
+| D-006 | 2026-08-02 | The PRNG domain-separation string is `klattwerk-rng-stream-v1`, replacing the source specification's `twerk-rng-stream-v1`. Every derived stream state therefore differs from spec v0.2 literal values | coordinator | R | `PROVENANCE.md` §8 |
+| D-007 | 2026-08-02 | Reserved stream names are `aspiration`, `jitter`, `shimmer`. A new stochastic component takes a new reserved name; streams are never reused | coordinator | S | spec §4.8 |
+| D-008 | 2026-08-02 | Source oversampling: 8× default, 4× development only (invalid for release conformance), 16× reference; deterministic Kaiser FIR decimator with hashed coefficients | coordinator | A | ADR-003 |
+| D-009 | 2026-08-02 | Source tap order is frozen as pulse → shimmer → radiation → voicing gain → tilt → decimate. A different order requires a different `model_version` | coordinator | A | ADR-004 |
+| D-010 | 2026-08-02 | Only the periodic path is oversampled. Aspiration is generated at the final output rate, after decimation, so its unit-variance contract is independent of the oversampling factor | coordinator | S | spec §4.8, §4.13 |
+| D-011 | 2026-08-02 | Time-varying tract coefficients: per-sample scalar reference path, plus a bounded-error 16-sample block fast path that must agree with the reference within the analytic threshold | coordinator | A | ADR-006 |
+| D-012 | 2026-08-02 | Golden artifacts: hashes and manifests are committed; golden WAVs are regenerated from checked-in specifications and never committed | coordinator | A | ADR-007 |
+| D-013 | 2026-08-02 | The glottal pulse is the project-owned unit-peak normalization `u(x) = (27/4)(x² − x³)`, derived from the KLGLOTT88 polynomial constraints, not transcribed from [KK90] | coordinator | S | spec §4.4, `PROVENANCE.md` §3 |
+| D-014 | 2026-08-02 | Radiation is a first difference normalized to unit magnitude at **1 kHz**. The reference frequency is a project convention and is explicitly not a historical compatibility claim | coordinator | S | spec §4.5, `PROVENANCE.md` §4 |
+| D-015 | 2026-08-02 | Spectral tilt is public as `tilt_db_at_3khz` (attenuation in dB at 3 kHz), realized by a unity-DC one-pole low-pass; `tilt_db_at_3khz = 0` bypasses the filter exactly | coordinator | S | spec §4.6 |
+| D-016 | 2026-08-02 | Jitter and shimmer use Praat's *local* definitions as the public metrics, and are generated by exact finite-sequence solving over the realization region `[0, duration_s]` with jitter resolved before shimmer | coordinator | S | spec §4.9, §4.10 |
+| D-017 | 2026-08-02 | Individual jitter multipliers and shimmer multipliers are never clipped. An infeasible target is a structured error, never a silently reduced one | coordinator | S | spec §4.9 |
+| D-018 | 2026-08-02 | `cascade-klatt-v1` promises named-stream independence and aspiration-prefix stability. It does **not** promise streaming-prefix stability for jitter or shimmer: extending `duration_s` may change earlier multipliers | coordinator | S | spec §4.9 |
+| D-019 | 2026-08-02 | Flutter is the KLSYN88 three-sine formula used exactly as published, deterministic, and consuming no PRNG stream | coordinator | S | spec §4.11 |
+| D-020 | 2026-08-02 | Trajectories are linear in the parameter's physical unit with hold-first/hold-last boundary semantics; filter state continues across knots; `step` interpolation is post-MVP | coordinator | S | spec §4.2 |
+| D-021 | 2026-08-02 | Per-cycle quantities (open quotient, shimmer multiplier, jitter period multiplier) are latched at cycle start and held for that cycle | coordinator | S | spec §4.2 |
+| D-022 | 2026-08-02 | Unknown fields are rejected in `klattwerk.voice/v1`. Silent acceptance of a misspelled control is treated as a correctness defect, not a usability trade-off | coordinator | S | spec §5.2 |
+| D-023 | 2026-08-02 | No silent normalization anywhere in the render path. Default headroom policy is `error`; peak, RMS, DC, and clipped-sample counts are reported in the manifest | coordinator | S | spec §2.5, §4.14 |
+| D-024 | 2026-08-02 | `inconclusive` is a first-class analyzer result. An unexpected `inconclusive` in the safe suite counts as a failure; in boundary and stress suites it may be the expected outcome | coordinator | S | spec §2.7 |
+| D-025 | 2026-08-02 | Analyzer blindness: the analyzer receives WAV, sample rate, and a generic profile only. It may not import renderer code, read renderer event data, or see target values during estimation. Enforced by a test and by a leakage audit | coordinator | S | spec §2.2, §6.2 |
+| D-026 | 2026-08-02 | Core implementers must not inspect Praat, eSpeak NG, KLSYN, or other Klatt-family implementation *source* before the first model version and tests are frozen. Praat *manual pages* are approved reading | coordinator | S | spec §8.5, `CONTRIBUTING.md` §2 |
+| D-027 | 2026-08-02 | Numeric tolerances are derived from this project's Gate 5 sweeps, never adopted from published error figures in [VT02], [SNW16], or [CWS19] | coordinator | S | spec §17.1 |
+| D-028 | 2026-08-02 | The existing prototype (`src/klattwerk/{params,source,filters,synth,presets,analyze,cli,web}.py`) is the audible lab, not the conformance renderer. The conformance stack is additive; no prototype behaviour changes | coordinator | R | `docs/IMPLEMENTATION_PLAN.md` §0 |
+| D-029 | 2026-08-02 | No dependency whose terms are incompatible with the project licence may enter the release graph. Policy and current inventory in `THIRD_PARTY.md` | coordinator | R | `THIRD_PARTY.md` |
+| D-030 | 2026-08-02 | This environment reaches a **reference-platform release candidate**, not a released MVP. External Praat comparison, Linux/Windows CI evidence, full-scale fuzz and release corpora, and non-author reproduction are tracked as open blockers with severities, not dropped | coordinator | R | `docs/IMPLEMENTATION_PLAN.md` §4 |
+
+| D-031 | 2026-08-02 | `probe` reserved as a fourth PRNG stream name, diagnostic only. It is never consumed while rendering a voice specification, so probe signals can be deterministic without drawing from a stream a render depends on | coordinator | R | `specs/model-v1.md` §10.2 |
+| D-032 | 2026-08-02 | `klattwerk.model.errors.ModelErrorCode` is the canonical realization of the model-v1 §17 identifier table (drop `E_`, lowercase), extended with the §14.4 section-validity codes | coordinator | R | `src/klattwerk/model/errors.py` |
+| D-033 | 2026-08-02 | Cycle-solve convergence is relative (`1e-13 × max(1, accumulated cycles)`), not absolute, because the phase integral's own binary64 error at the envelope corner exceeds an absolute `1e-12` criterion | coordinator | S | `specs/model-v1.md` §5.4 |
+| D-034 | 2026-08-02 | The JSON Schemas ship inside the wheel (`force-include`) and are located by a packaged-first lookup, so an installed package can validate without the repository tree | coordinator | R | `pyproject.toml`, `klattwerk.spec.schema` |
+| D-035 | 2026-08-02 | Reference platform, floating-point policy and thread policy pinned in `specs/reference-platform-v1.md`, closing O-002 and O-003 | coordinator | R | `specs/reference-platform-v1.md` |
+
+---
+
+## Open Gate 0 items
+
+These block Gate 0 closure. They are listed here so that "Gate 0 is done" cannot be
+asserted while any of them is unresolved.
+
+| # | Question | Owner | Blocking |
+|---|---|---|---|
+| O-001 | **Core software licence.** Not chosen. The dependency-compatibility policy in `THIRD_PARTY.md` cannot be evaluated against anything until it is, and the copyleft exposure noted in `THIRD_PARTY.md` §3 cannot be assessed | repository owner | Gate 0 exit; any public release |
+| ~~O-002~~ | **Resolved 2026-08-02** by `specs/reference-platform-v1.md` §1 — macOS 26.5.2 / arm64 / Apple M2 Max, CPython 3.14.2, NumPy 2.5.1, SciPy 1.18.0, `uv.lock` resolution | coordinator | closed |
+| ~~O-003~~ | **Resolved 2026-08-02** by `specs/reference-platform-v1.md` §3–4 — binary64 throughout, no reassociation or FMA contraction under CPython, explicitly ordered accumulation where reduction order is contractual, single-threaded BLAS/FFT for reference runs | coordinator | closed |
+| O-004 | **Validation profile skeleton** (`mvp-analytic-v1`, `mvp-voice-safe-v1`, …) with names and structure but no numeric tolerances | coordinator | Gate 0 exit |
+| O-005 | **Edition-specific page offsets** for the [KLA80] and [KK90] pinpoints in `specs/reading-packet-v1.md`, confirmed against the copies actually used | scientific-spec owner | Gate 1 |

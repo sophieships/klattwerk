@@ -12,10 +12,14 @@ dependencies = [
     "rich>=13.7",
     "fastapi>=0.111",
     "uvicorn>=0.30",
+    "jsonschema>=4.22",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]
 klattwerk = "klattwerk.cli:app"
+klattwerk-render = "klattwerk.spec.cli:app"
+klattwerk-validate = "klattwerk.validate.cli:app"
 
 [dependency-groups]
 dev = [
@@ -23,7 +27,14 @@ dev = [
     "pytest-xdist>=3.6",
     "ruff>=0.5",
     "httpx>=0.27",
+    "klattwerk-analysis",
 ]
+
+[tool.uv.workspace]
+members = ["python/klattwerk-analysis"]
+
+[tool.uv.sources]
+klattwerk-analysis = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
@@ -32,12 +43,18 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/klattwerk"]
 
+# The JSON Schemas are part of the runtime contract, not just repository documentation:
+# an installed package must be able to validate a voice specification without the
+# repository tree present. See klattwerk.spec.schema._locate_schema_dir.
+[tool.hatch.build.targets.wheel.force-include]
+"schemas" = "klattwerk/schemas"
+
 [tool.ruff]
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "python/klattwerk-analysis/src", "python/klattwerk-analysis/tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "python/klattwerk-analysis/tests"]

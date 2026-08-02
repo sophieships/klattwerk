@@ -1,0 +1,41 @@
+# expected-error: missing_required_field
+# location: /source/open_quotient
+# validation-mode: default
+# why a human writes this: open_quotient is one of the two source fields with no default,
+#   yet it has an obvious "typical" value (0.5-0.6), so it is the first thing trimmed when
+#   an author reduces a specification to what looks essential. The schema refuses to guess
+#   it: open quotient is latched per cycle and changes the source spectrum, so an assumed
+#   value would silently become an unrecorded experimental condition.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.0
+  source_oversample_factor: 8
+  seed: 20260802
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 120.0
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 700.0
+      bandwidth_hz: 80.0
+    - frequency_hz: 1100.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 3500.0
+      bandwidth_hz: 180.0
+    - frequency_hz: 4500.0
+      bandwidth_hz: 250.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

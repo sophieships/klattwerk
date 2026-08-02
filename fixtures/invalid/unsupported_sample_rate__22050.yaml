@@ -1,0 +1,41 @@
+# expected-error: unsupported_sample_rate
+# location: /render/sample_rate_hz
+# validation-mode: default
+# why a human writes this: 22.05 kHz is a long-standing speech-corpus rate and halves the
+#   render cost, so it is an obvious thing to try. The MVP supports 44100 and 48000 only;
+#   adding a rate is an ADR decision because the decimator design, the formant ceiling,
+#   and the published calibration maps are all rate-dependent.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 22050
+  duration_s: 1.0
+  source_oversample_factor: 8
+  seed: 20260802
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 120.0
+  open_quotient: 0.60
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 700.0
+      bandwidth_hz: 80.0
+    - frequency_hz: 1100.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 3500.0
+      bandwidth_hz: 180.0
+    - frequency_hz: 4500.0
+      bandwidth_hz: 250.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

@@ -1,0 +1,97 @@
+# fixture: v-a-to-v-u-trajectories-48k
+# pattern: V-A -> V-U (source spec Appendix A.4), interpolated across the whole render:
+#   700/1100/2500/3500/4500 Hz -> 350/900/2200/3300/4400 Hz, bandwidths
+#   80/90/120/180/250 Hz -> 70/90/130/190/260 Hz
+# profile: mvp-dynamic-safe-v1
+# suite: dynamic grid
+# safe-domain: inside the section 11.2 floor at every resolved time and inside the section
+#   11.6 dynamic domain. Slopes: F0 +37.5 Hz/s then -16.7 Hz/s (limit 100), F1 -175 Hz/s
+#   with every other formant slower (limit 500), bandwidths <= 5 Hz/s (limit 200). No
+#   crossings.
+# floor-check: both endpoint patterns satisfy every separation clause, and under linear
+#   interpolation each gap F_i+1 - F_i and each requirement max(250, 2 x (B_i + B_i+1)) is
+#   itself linear in t, so a difference that is non-negative at both endpoints is
+#   non-negative throughout. The F1 >= 2.5 x F0 clause is instead checked at its tightest
+#   point, t = 2.0 s, where F1 = 350 Hz against 2.5 x F0 = 325 Hz.
+# exercises: multi-knot trajectories on two quantities at once - a three-knot F0 contour
+#   with a turning point, and two-knot frequency and bandwidth contours on the formants.
+#   F2 keeps a scalar bandwidth (90 Hz in both endpoint patterns), so the document also
+#   mixes scalar and trajectory forms in one tract. What must hold: filter state continues
+#   across every knot (a knot is not a reset), coefficients follow the resolved value per
+#   output sample rather than per frame, and no click appears at t = 0.8 s where the F0
+#   slope changes sign.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 2.0
+  source_oversample_factor: 8
+  seed: 1234567890
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz:
+    interpolation: linear
+    points:
+      - [0.0, 120.0]
+      - [0.8, 150.0]
+      - [2.0, 130.0]
+  open_quotient: 0.60
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz:
+        interpolation: linear
+        points:
+          - [0.0, 700.0]
+          - [2.0, 350.0]
+      bandwidth_hz:
+        interpolation: linear
+        points:
+          - [0.0, 80.0]
+          - [2.0, 70.0]
+    - frequency_hz:
+        interpolation: linear
+        points:
+          - [0.0, 1100.0]
+          - [2.0, 900.0]
+      bandwidth_hz: 90.0
+    - frequency_hz:
+        interpolation: linear
+        points:
+          - [0.0, 2500.0]
+          - [2.0, 2200.0]
+      bandwidth_hz:
+        interpolation: linear
+        points:
+          - [0.0, 120.0]
+          - [2.0, 130.0]
+    - frequency_hz:
+        interpolation: linear
+        points:
+          - [0.0, 3500.0]
+          - [2.0, 3300.0]
+      bandwidth_hz:
+        interpolation: linear
+        points:
+          - [0.0, 180.0]
+          - [2.0, 190.0]
+    - frequency_hz:
+        interpolation: linear
+        points:
+          - [0.0, 4500.0]
+          - [2.0, 4400.0]
+      bandwidth_hz:
+        interpolation: linear
+        points:
+          - [0.0, 250.0]
+          - [2.0, 260.0]
+
+analysis_request:
+  profile: "mvp-dynamic-safe-v1"
+  expected_voice_range: "general_50_500_hz"

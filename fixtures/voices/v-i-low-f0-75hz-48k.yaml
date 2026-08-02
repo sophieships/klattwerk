@@ -1,0 +1,47 @@
+# fixture: v-i-low-f0-75hz-48k
+# pattern: V-I (source spec Appendix A.4) - 300/2200/3000/3900/5000 Hz,
+#   bandwidths 60/100/140/200/300 Hz
+# profile: mvp-voice-safe-v1
+# suite: safe-domain grid
+# safe-domain: inside the section 11.2 floor
+# exercises: the low end of the safe F0 band (70 Hz floor; this is 75 Hz). Dense harmonic
+#   sampling of the tract transfer function is the easy direction for formant estimation
+#   and the long-period direction for cycle-boundary work; paired with
+#   v-a-high-f0-210hz-48k, the two bracket the safe F0 range.
+# floor-check: F1 = 300 Hz >= max(250 Hz, 2.5 x 75 Hz = 187.5 Hz). V-I is the only A.4
+#   pattern whose F1 constrains F0 (F1 / 2.5 = 120 Hz), which is why the high-F0 fixture
+#   uses V-A instead.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.5
+  source_oversample_factor: 8
+  seed: 2718281828
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 75.0
+  open_quotient: 0.55
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 300.0
+      bandwidth_hz: 60.0
+    - frequency_hz: 2200.0
+      bandwidth_hz: 100.0
+    - frequency_hz: 3000.0
+      bandwidth_hz: 140.0
+    - frequency_hz: 3900.0
+      bandwidth_hz: 200.0
+    - frequency_hz: 5000.0
+      bandwidth_hz: 300.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

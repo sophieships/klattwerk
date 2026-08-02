@@ -1,0 +1,49 @@
+# fixture: v-u-breathy-aspiration-48k
+# pattern: V-U (source spec Appendix A.4) - 350/900/2200/3300/4400 Hz,
+#   bandwidths 70/90/130/190/260 Hz
+# profile: mvp-voice-safe-v1
+# suite: safe-domain grid for the HNR metric; formant, bandwidth, and tilt results from
+#   this fixture are diagnostic, because section 11.2 requires reference HNR >= 20 dB
+#   before those metrics count as conformance evidence.
+# safe-domain: OUTSIDE the section 11.2 floor on the reference-HNR clause. Aspiration sits
+#   only 16 dB below the voicing gain at the source taps, so post-tract reference HNR will
+#   land well under 20 dB. Every other clause holds: F0 = 100 Hz, OQ = 0.70, tilt = 14 dB,
+#   F1 = 350 >= max(250, 250), duration 1.5 s.
+# exercises: a breathy voice - high open quotient, strong source tilt, loud aspiration.
+#   aspiration_gain_db is a gain on the unit-variance noise source and never a target HNR:
+#   realized HNR is an outcome of pulse shape, tilt, F0, the tract, and the estimator's
+#   band. This fixture exists so that distinction can be measured rather than asserted.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.5
+  source_oversample_factor: 8
+  seed: 8314159265
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 100.0
+  open_quotient: 0.70
+  tilt_db_at_3khz: 14.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -22.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 350.0
+      bandwidth_hz: 70.0
+    - frequency_hz: 900.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2200.0
+      bandwidth_hz: 130.0
+    - frequency_hz: 3300.0
+      bandwidth_hz: 190.0
+    - frequency_hz: 4400.0
+      bandwidth_hz: 260.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

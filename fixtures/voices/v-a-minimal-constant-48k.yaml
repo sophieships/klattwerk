@@ -1,0 +1,39 @@
+# fixture: v-a-minimal-constant-48k
+# pattern: V-A (source spec Appendix A.4) - 700/1100/2500/3500/4500 Hz,
+#   bandwidths 80/90/120/180/250 Hz
+# profile: mvp-voice-safe-v1
+# suite: safe-domain grid
+# safe-domain: inside the section 11.2 floor
+# exercises: the smallest document klattwerk.voice/v1 accepts. Every optional field is
+#   omitted, so canonicalization is what fills sample_rate_hz, source_oversample_factor,
+#   output_gain_db, headroom_policy, tilt, voicing and aspiration gain, all three
+#   perturbation blocks, and tract topology from schema defaults. It is also the only
+#   fixture in this corpus with no analysis_request block, which is why its declared
+#   profile above is not echoed inside the document.
+# caveat: voicing_gain_db and output_gain_db therefore default to 0 dB. That is the point
+#   of this fixture - it pins default resolution, not a level - and a render under the
+#   default headroom_policy: error may legitimately refuse it. Every other valid fixture
+#   states its gains explicitly.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  duration_s: 1.0
+  seed: 3141592653
+
+source:
+  f0_hz: 120.0
+  open_quotient: 0.60
+
+tract:
+  oral_formants:
+    - frequency_hz: 700.0
+      bandwidth_hz: 80.0
+    - frequency_hz: 1100.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 3500.0
+      bandwidth_hz: 180.0
+    - frequency_hz: 4500.0
+      bandwidth_hz: 250.0
