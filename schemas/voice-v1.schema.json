@@ -1,0 +1,615 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "klattwerk.voice/v1",
+  "title": "klattwerk voice specification v1",
+  "description": "A versioned voice specification for the cascade-klatt-v1 renderer. Numeric bounds are the minimum supported parameter envelope; accuracy guarantees apply only within published validation profiles. Unknown fields are rejected everywhere: silently accepting a misspelled control is a scientific hazard. Constraints a JSON Schema cannot express (strict formant ordering at every resolved time, the sample-rate-dependent formant ceiling of 0.45 × sample_rate_hz, strictly increasing knot times, finiteness of every number) are enforced by the semantic validator in klattwerk.spec.schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "model_version",
+    "render",
+    "source",
+    "tract"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "klattwerk.voice/v1",
+      "description": "Serialization contract identifier. Controls field names and units."
+    },
+    "model_version": {
+      "const": "cascade-klatt-v1",
+      "description": "DSP semantics identifier. Controls the audible signal model."
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "duration_s",
+        "seed"
+      ],
+      "description": "Render session parameters.",
+      "properties": {
+        "sample_rate_hz": {
+          "enum": [
+            44100,
+            48000
+          ],
+          "default": 48000,
+          "description": "Output sample rate in Hz. Other rates are post-MVP."
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60.0,
+          "description": "Logical render duration in seconds. The perturbation realization region is [0, duration_s] exactly (model-v1 §3.2); short renders may be acoustically unmeasurable and analyze as inconclusive."
+        },
+        "source_oversample_factor": {
+          "enum": [
+            4,
+            8,
+            16
+          ],
+          "default": 8,
+          "description": "Oversampling factor for the periodic source path (dimensionless). 8 is the default, 4 is development-only and refused for release conformance artifacts, 16 is the reference convergence mode (ADR-003)."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "User seed, an unsigned 64-bit integer. Named PRNG streams (aspiration, jitter, shimmer) are derived from it by SHA-256 domain separation with the frozen domain string klattwerk-rng-stream-v1 (model-v1 §10.2)."
+        },
+        "output_gain_db": {
+          "description": "Unitless digital output gain applied after the formant cascade. Unit: dB. Accepted envelope: -120.0 to 24.0 dB. A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit. Bounds are a project convention matching the voicing/aspiration gain envelope; this parameter is not part of the §3.3 envelope table.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -120.0,
+              "maximum": 24.0,
+              "description": "Constant value in dB."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "points"
+              ],
+              "properties": {
+                "interpolation": {
+                  "enum": [
+                    "linear"
+                  ],
+                  "default": "linear",
+                  "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": false,
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "description": "Knot time in seconds from render start (t = 0)."
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -120.0,
+                        "maximum": 24.0,
+                        "description": "Knot value: Unitless digital output gain applied after the formant cascade, in dB."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "headroom_policy": {
+          "enum": [
+            "error",
+            "warn",
+            "allow"
+          ],
+          "default": "error",
+          "description": "Policy when |sample| > 1.0 in float export (or integer export would clip). No policy changes any sample value; the renderer never normalizes, compresses, or limits."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "f0_hz",
+        "open_quotient"
+      ],
+      "description": "Glottal source, noise, and perturbation controls.",
+      "properties": {
+        "f0_hz": {
+          "description": "Baseline fundamental frequency, before jitter and flutter are resolved. Unit: Hz. Accepted envelope: 50.0 to 500.0 Hz. A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 50.0,
+              "maximum": 500.0,
+              "description": "Constant value in Hz."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "points"
+              ],
+              "properties": {
+                "interpolation": {
+                  "enum": [
+                    "linear"
+                  ],
+                  "default": "linear",
+                  "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": false,
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "description": "Knot time in seconds from render start (t = 0)."
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 50.0,
+                        "maximum": 500.0,
+                        "description": "Knot value: Baseline fundamental frequency, before jitter and flutter are resolved, in Hz."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "open_quotient": {
+          "description": "Open quotient: fraction of each cycle's baseline open phase, latched once per cycle at the cycle-start instant. Unit: dimensionless (fraction of a cycle). Accepted envelope: 0.2 to 0.9 dimensionless (fraction of a cycle). A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 0.9,
+              "description": "Constant value in dimensionless (fraction of a cycle)."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "points"
+              ],
+              "properties": {
+                "interpolation": {
+                  "enum": [
+                    "linear"
+                  ],
+                  "default": "linear",
+                  "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": false,
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "description": "Knot time in seconds from render start (t = 0)."
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0.2,
+                        "maximum": 0.9,
+                        "description": "Knot value: Open quotient: fraction of each cycle's baseline open phase, latched once per cycle at the cycle-start instant, in dimensionless (fraction of a cycle)."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "tilt_db_at_3khz": {
+          "description": "Source spectral tilt: additional attenuation of the one-pole tilt filter at 3 kHz relative to DC. 0 bypasses the filter exactly. Unit: dB. Accepted envelope: 0.0 to 40.0 dB. A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 40.0,
+              "description": "Constant value in dB."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "points"
+              ],
+              "properties": {
+                "interpolation": {
+                  "enum": [
+                    "linear"
+                  ],
+                  "default": "linear",
+                  "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": false,
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "description": "Knot time in seconds from render start (t = 0)."
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 40.0,
+                        "description": "Knot value: Source spectral tilt: additional attenuation of the one-pole tilt filter at 3 kHz relative to DC. 0 bypasses the filter exactly, in dB."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "voicing_gain_db": {
+          "description": "Unitless digital voicing gain applied to the unit-peak glottal pulse after shimmer and radiation, before the tilt filter. Unit: dB. Accepted envelope: -120.0 to 24.0 dB. A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -120.0,
+              "maximum": 24.0,
+              "description": "Constant value in dB."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "points"
+              ],
+              "properties": {
+                "interpolation": {
+                  "enum": [
+                    "linear"
+                  ],
+                  "default": "linear",
+                  "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": false,
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "description": "Knot time in seconds from render start (t = 0)."
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -120.0,
+                        "maximum": 24.0,
+                        "description": "Knot value: Unitless digital voicing gain applied to the unit-peak glottal pulse after shimmer and radiation, before the tilt filter, in dB."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "aspiration_gain_db": {
+          "description": "Unitless digital gain applied to the unit-theoretical-variance aspiration noise source. A source gain, not a target HNR. Unit: dB. Accepted envelope: -120.0 to 24.0 dB. A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -120.0,
+              "maximum": 24.0,
+              "description": "Constant value in dB."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "points"
+              ],
+              "properties": {
+                "interpolation": {
+                  "enum": [
+                    "linear"
+                  ],
+                  "default": "linear",
+                  "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": false,
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "description": "Knot time in seconds from render start (t = 0)."
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -120.0,
+                        "maximum": 24.0,
+                        "description": "Knot value: Unitless digital gain applied to the unit-theoretical-variance aspiration noise source. A source gain, not a target HNR, in dB."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "jitter": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "description": "Local jitter: stochastic per-cycle period perturbation solved to an exact finite-sequence target over complete cycles in [0, duration_s] (model-v1 §11).",
+          "properties": {
+            "metric": {
+              "const": "local",
+              "default": "local",
+              "description": "Praat local jitter: 100 × mean|T_k − T_{k-1}| / mean(T_k) over the declared cycle set, in percent."
+            },
+            "target_pct": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 5.0,
+              "default": 0.0,
+              "description": "Requested local jitter in percent. 0 disables the control; the jitter stream is then not consumed."
+            },
+            "distribution": {
+              "const": "uniform",
+              "default": "uniform",
+              "description": "Deviate distribution. Only \"uniform\" is defined for jitter in cascade-klatt-v1."
+            },
+            "max_period_deviation_pct": {
+              "type": "number",
+              "minimum": 0.0,
+              "exclusiveMaximum": 100.0,
+              "default": 5.0,
+              "description": "Maximum |m_k − 1| over target cycles, in percent of the baseline period. Strictly below 100 so a period multiplier cannot reach zero. Solving constrains the scale; individual multipliers are never clipped."
+            }
+          }
+        },
+        "shimmer": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "description": "Local shimmer: stochastic per-cycle amplitude perturbation with an exactly mean-one multiplier sequence (model-v1 §12).",
+          "properties": {
+            "metric": {
+              "const": "local",
+              "default": "local",
+              "description": "Praat local shimmer: 100 × mean|A_k − A_{k-1}| / mean(A_k) over the declared cycle set, in percent."
+            },
+            "target_pct": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 20.0,
+              "default": 0.0,
+              "description": "Requested local shimmer in percent. 0 disables the control; the shimmer stream is then not consumed."
+            },
+            "distribution": {
+              "const": "log_uniform",
+              "default": "log_uniform",
+              "description": "Multiplier distribution. Only \"log_uniform\" (uniform deviates exponentiated in the log domain) is defined for shimmer in cascade-klatt-v1."
+            },
+            "max_amplitude_deviation_pct": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 100.0,
+              "default": 20.0,
+              "description": "Maximum |q_k − 1| over target cycles, in percent of the mean cycle amplitude. Positivity of the multipliers is automatic (exp), so 100 is allowed. Solving constrains the scale; individual multipliers are never clipped."
+            }
+          }
+        },
+        "flutter": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "description": "Klatt three-sine flutter: deterministic low-rate F0 modulation at 12.7, 7.1, and 4.7 Hz (model-v1 §13). Not jitter: no stochastic component, no PRNG stream.",
+          "properties": {
+            "model": {
+              "const": "klatt_1990_three_sine",
+              "default": "klatt_1990_three_sine",
+              "description": "Flutter model identifier. Only the KLSYN88 form exists."
+            },
+            "amount_pct": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 100.0,
+              "default": 0.0,
+              "description": "Flutter amount FL in percent (historical control form): Δf0(t) = (FL/50)·(F0(t)/100)·[sin(2π·12.7t) + sin(2π·7.1t) + sin(2π·4.7t)] Hz."
+            }
+          }
+        }
+      }
+    },
+    "tract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "oral_formants"
+      ],
+      "description": "Vocal-tract filter: five cascade formant sections.",
+      "properties": {
+        "topology": {
+          "const": "cascade",
+          "default": "cascade",
+          "description": "Filter topology. Only the cascade exists in cascade-klatt-v1."
+        },
+        "oral_formants": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "description": "Exactly five formant sections in ascending order: F1 < F2 < F3 < F4 < F5 must hold strictly at every resolved time in the render (enforced by the semantic validator at the knot union plus the render endpoints, which is sufficient for linear interpolation).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "frequency_hz",
+              "bandwidth_hz"
+            ],
+            "properties": {
+              "frequency_hz": {
+                "description": "Formant (resonator pole) frequency. Unit: Hz. Accepted envelope: 50.0 to 21600.0 Hz. A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit. The static ceiling above is 0.45 × 48000 Hz; the binding limit is 0.45 × sample_rate_hz at every resolved time, enforced by the semantic validator (values at or above Nyquist are always rejected).",
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 50.0,
+                    "maximum": 21600.0,
+                    "description": "Constant value in Hz."
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "points"
+                    ],
+                    "properties": {
+                      "interpolation": {
+                        "enum": [
+                          "linear"
+                        ],
+                        "default": "linear",
+                        "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                      },
+                      "points": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                        "items": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": false,
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "description": "Knot time in seconds from render start (t = 0)."
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 50.0,
+                              "maximum": 21600.0,
+                              "description": "Knot value: Formant (resonator pole) frequency, in Hz."
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "bandwidth_hz": {
+                "description": "Formant (resonator pole) bandwidth. Values can be valid but acoustically unresolvable. Unit: Hz. Accepted envelope: 10.0 to 1500.0 Hz. A bare scalar is a constant, identical to a single knot at t = 0. Boundary semantics (model-v1 §4.1): the first value is held before the first knot, the last value is held after the last knot, and interpolation between knots is linear in this parameter's own physical unit.",
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 10.0,
+                    "maximum": 1500.0,
+                    "description": "Constant value in Hz."
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "points"
+                    ],
+                    "properties": {
+                      "interpolation": {
+                        "enum": [
+                          "linear"
+                        ],
+                        "default": "linear",
+                        "description": "Interpolation mode between knots. Only \"linear\" is defined for klattwerk.voice/v1; \"step\" does not exist in cascade-klatt-v1 and any other mode must be rejected (model-v1 §4.1 rule 6)."
+                      },
+                      "points": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "Ordered [time_s, value] knots. Knot times must be finite, unique, and strictly increasing (enforced by the semantic validator; an empty list is rejected). Knot times outside [0, duration_s] are legal (model-v1 §4.1 rule 7).",
+                        "items": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": false,
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "description": "Knot time in seconds from render start (t = 0)."
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 10.0,
+                              "maximum": 1500.0,
+                              "description": "Knot value: Formant (resonator pole) bandwidth. Values can be valid but acoustically unresolvable, in Hz."
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "analysis_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional analysis hints. The analyzer may see the profile name and the broad search range; it must never receive exact target values during estimation.",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Validation/analysis profile identifier, e.g. mvp-voice-safe-v1."
+        },
+        "expected_voice_range": {
+          "type": "string",
+          "description": "Generic search-range label, e.g. general_50_500_hz. Never a target-specific value."
+        }
+      }
+    }
+  }
+}

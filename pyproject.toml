@@ -43,6 +43,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/klattwerk"]
 
+# The JSON Schemas are part of the runtime contract, not just repository documentation:
+# an installed package must be able to validate a voice specification without the
+# repository tree present. See klattwerk.spec.schema._locate_schema_dir.
+[tool.hatch.build.targets.wheel.force-include]
+"schemas" = "klattwerk/schemas"
+
 [tool.ruff]
 line-length = 100
 src = ["src", "tests", "python/klattwerk-analysis/src", "python/klattwerk-analysis/tests"]

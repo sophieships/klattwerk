@@ -1,0 +1,329 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "klattwerk.validation-report/v1",
+  "title": "klattwerk validation report v1",
+  "description": "Machine-readable conformance report: one result object per claimed metric with pass/fail/inconclusive status, plus the hashes, software versions, and environment needed to reproduce the comparison.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_version",
+    "profile_id",
+    "hashes",
+    "software",
+    "environment",
+    "warnings",
+    "artifacts",
+    "results"
+  ],
+  "properties": {
+    "report_version": {
+      "const": "klattwerk.validation-report/v1",
+      "description": "Report serialization contract identifier."
+    },
+    "profile_id": {
+      "type": "string",
+      "description": "Validation profile the comparison ran under, e.g. mvp-voice-safe-v1."
+    },
+    "hashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_spec_sha256",
+        "wav_sha256",
+        "analysis_sha256"
+      ],
+      "description": "Content hashes of the inputs and outputs of the comparison.",
+      "properties": {
+        "input_spec_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the canonical UTF-8 serialization of the voice specification."
+        },
+        "wav_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the analyzed WAV file bytes."
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the render manifest file bytes."
+        },
+        "analysis_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the blind analysis.json file bytes."
+        }
+      }
+    },
+    "software": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "renderer_version",
+        "analyzer_version",
+        "validator_version",
+        "schema_version",
+        "model_version",
+        "profile_version"
+      ],
+      "description": "Every software version that shaped the result.",
+      "properties": {
+        "renderer_version": {
+          "type": "string",
+          "description": "klattwerk renderer package version."
+        },
+        "analyzer_version": {
+          "type": "string",
+          "description": "klattwerk-analysis package version."
+        },
+        "validator_version": {
+          "type": "string",
+          "description": "Validation harness version."
+        },
+        "schema_version": {
+          "const": "klattwerk.voice/v1",
+          "description": "Voice schema version of the compared specification."
+        },
+        "model_version": {
+          "const": "cascade-klatt-v1",
+          "description": "Renderer model version of the compared render."
+        },
+        "profile_version": {
+          "type": "string",
+          "description": "Version of the tolerance/profile definitions used."
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "interpreter_version",
+        "platform"
+      ],
+      "description": "Environment the comparison ran in.",
+      "properties": {
+        "interpreter": {
+          "type": "string",
+          "description": "Interpreter implementation, e.g. CPython."
+        },
+        "interpreter_version": {
+          "type": "string",
+          "description": "Interpreter version, e.g. 3.14.0."
+        },
+        "platform": {
+          "type": "string",
+          "description": "Operating system / platform identity string."
+        },
+        "machine": {
+          "type": "string",
+          "description": "CPU architecture, e.g. arm64 or x86_64."
+        },
+        "dependency_lock_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the dependency lock file in force."
+        },
+        "threading_policy": {
+          "type": "string",
+          "description": "Deterministic-threading policy in force."
+        },
+        "created_utc": {
+          "type": "string",
+          "description": "Report creation time, RFC 3339 UTC timestamp."
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Non-fatal irregularities observed while comparing."
+    },
+    "artifacts": {
+      "type": "array",
+      "description": "Links to generated plots, tables, and reports.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the artifact, relative to the report directory."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the artifact shows."
+          },
+          "media_type": {
+            "type": "string",
+            "description": "IANA media type, e.g. image/png, text/markdown."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the artifact file bytes."
+          }
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metric_result"
+      },
+      "description": "One entry per claimed metric. Failed and inconclusive entries are retained, never dropped."
+    }
+  },
+  "$defs": {
+    "metric_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "scope",
+        "target",
+        "estimate",
+        "error",
+        "tolerance",
+        "status",
+        "confidence",
+        "method",
+        "analysis_region_s",
+        "settings_id",
+        "identifiability",
+        "notes"
+      ],
+      "description": "One metric comparison. The controlled quantity and the observed metric are named explicitly; a report must never present an estimator outcome as the renderer's control (e.g. HNR as aspiration gain).",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "description": "Exact metric identifier with its unit suffix, e.g. formant_frequency_f2_hz, jitter_local_pct, hnr_ac_db."
+        },
+        "scope": {
+          "enum": [
+            "analytic",
+            "source_event",
+            "blind_final_waveform",
+            "external_oracle"
+          ],
+          "description": "Which layer of truth produced the estimate: analytic DSP checks, privileged source-event data, the blind acoustic analyzer, or an external oracle."
+        },
+        "target": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Requested/controlled value in the metric's unit; null when the metric has no specification target (purely diagnostic observations)."
+        },
+        "estimate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Estimated value in the metric's unit; null when the estimator declined to produce a number (inconclusive)."
+        },
+        "error": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "estimate − target in the metric's unit; null when either side is null."
+        },
+        "tolerance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "combination"
+          ],
+          "minProperties": 2,
+          "description": "Frozen tolerance for this metric: at least one bound (absolute in the metric's unit, keyed absolute or absolute_<unit>, and/or relative_pct) plus the rule combining them.",
+          "properties": {
+            "combination": {
+              "enum": [
+                "max",
+                "min"
+              ],
+              "description": "How multiple bounds combine: max passes if the error is within the larger allowance, min requires the stricter one."
+            },
+            "relative_pct": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Relative tolerance in percent of the target."
+            }
+          },
+          "patternProperties": {
+            "^absolute(_[a-z0-9]+)?$": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Absolute tolerance in the metric's unit; the suffix names the unit, e.g. absolute_hz, absolute_db."
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive"
+          ],
+          "description": "Conformance outcome. inconclusive is a first-class result, never a fabricated estimate; unexpected inconclusive counts as failure in the safe suite."
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Calibrated, metric-specific confidence in [0, 1]; null when the method defines none."
+        },
+        "method": {
+          "type": "string",
+          "description": "Estimator identifier and version, e.g. burg_lpc_tracker_v1."
+        },
+        "analysis_region_s": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": false,
+          "prefixItems": [
+            {
+              "type": "number",
+              "description": "Region start in seconds."
+            },
+            {
+              "type": "number",
+              "description": "Region end in seconds."
+            }
+          ],
+          "description": "Analysis region in seconds over which the estimate was computed."
+        },
+        "settings_id": {
+          "type": "string",
+          "description": "Frozen analysis-settings identifier, e.g. formant-general-v1."
+        },
+        "identifiability": {
+          "enum": [
+            "strict",
+            "conditional",
+            "diagnostic",
+            "not_identifiable"
+          ],
+          "description": "Claim status of this metric for this scope, from the parameter-to-measurement contract matrix."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Free-text caveats, e.g. detrending applied, cycles rejected."
+        }
+      }
+    }
+  }
+}
