@@ -1,0 +1,49 @@
+# fixture: v-broad-tilt-bypass-48k
+# pattern: V-BROAD (source spec Appendix A.4) - 600/1300/2500/3600/4800 Hz,
+#   bandwidths 200/240/300/400/500 Hz
+# profile: mvp-voice-safe-v1
+# suite: boundary - broad bandwidths; excluded from the safe-domain grid. The profile
+#   above names the analyzer settings, not suite membership (see fixtures/README.md).
+# safe-domain: OUTSIDE the section 11.2 floor, deliberately, on two clauses - B3 = 300 Hz
+#   exceeds the B1..B3 ceiling of 250 Hz, and three adjacent-formant separations fall
+#   short of 2 x (B_i + B_i+1): F2-F1 = 700 vs 880, F4-F3 = 1100 vs 1400, F5-F4 = 1200 vs
+#   1800. That is the entire purpose of the A.4 bandwidth-stress pattern; none of it is an
+#   authoring accident.
+# exercises: tilt_db_at_3khz = 0, which model-v1 requires to bypass the one-pole tilt
+#   filter exactly - not "approximately unity", exactly bypassed. It is written out rather
+#   than left to the default so the canonical document records a decision, and so a diff
+#   against v-close23-tilt-12db-44k1 isolates the tilt axis.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.0
+  source_oversample_factor: 8
+  seed: 2236067977
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 120.0
+  open_quotient: 0.60
+  tilt_db_at_3khz: 0.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 600.0
+      bandwidth_hz: 200.0
+    - frequency_hz: 1300.0
+      bandwidth_hz: 240.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 300.0
+    - frequency_hz: 3600.0
+      bandwidth_hz: 400.0
+    - frequency_hz: 4800.0
+      bandwidth_hz: 500.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

@@ -1,0 +1,68 @@
+# fixture: v-i-perturbations-safe-48k
+# pattern: V-I (source spec Appendix A.4) - 300/2200/3000/3900/5000 Hz,
+#   bandwidths 60/100/140/200/300 Hz
+# profile: mvp-perturbation-safe-v1
+# suite: perturbation grid
+# safe-domain: inside the section 11.2 floor and inside the section 11.5 perturbation
+#   profile - duration 3.0 s (>= 3 s for jitter and shimmer), F0 = 110 Hz in [90, 200],
+#   stationary baseline, OQ = 0.55 in [0.4, 0.7], jitter 0.5% <= 1%, shimmer 3% <= 5%,
+#   flutter 5% <= 10%, F1 = 300 >= max(250, 275).
+# exercises: all three perturbation controls at once, each at a listed safe-profile target.
+#   They are different mechanisms and must stay separable: jitter is a stochastic per-cycle
+#   period multiplier solved to an exact finite-sequence target, shimmer is a stochastic
+#   mean-one per-cycle amplitude multiplier, and flutter is deterministic three-sine FM
+#   with no PRNG stream at all. Re-rendering with a different seed must move jitter and
+#   shimmer and leave the flutter lines at 4.7, 7.1, and 12.7 Hz untouched.
+# feasibility: jitter 0.5% <= 2 x max_period_deviation_pct (6%) and shimmer 3.0% <=
+#   2 x max_amplitude_deviation_pct (24%), so neither target is provably unreachable and
+#   both are left for the render-time solver to hit exactly.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 3.0
+  source_oversample_factor: 8
+  seed: 9876543210
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 110.0
+  open_quotient: 0.55
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+  jitter:
+    metric: local
+    target_pct: 0.50
+    distribution: uniform
+    max_period_deviation_pct: 3.0
+
+  shimmer:
+    metric: local
+    target_pct: 3.00
+    distribution: log_uniform
+    max_amplitude_deviation_pct: 12.0
+
+  flutter:
+    model: klatt_1990_three_sine
+    amount_pct: 5.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 300.0
+      bandwidth_hz: 60.0
+    - frequency_hz: 2200.0
+      bandwidth_hz: 100.0
+    - frequency_hz: 3000.0
+      bandwidth_hz: 140.0
+    - frequency_hz: 3900.0
+      bandwidth_hz: 200.0
+    - frequency_hz: 5000.0
+      bandwidth_hz: 300.0
+
+analysis_request:
+  profile: "mvp-perturbation-safe-v1"
+  expected_voice_range: "general_50_500_hz"

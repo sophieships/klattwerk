@@ -1,0 +1,48 @@
+# expected-error: value_out_of_range
+# location: /source/jitter/target_pct
+# validation-mode: default
+# why a human writes this: reaching for a strongly pathological voice. Local jitter of 8%
+#   is above the 5% envelope ceiling; note it is not caught as an infeasible target, since
+#   8% is still under 2 x the default 5% max_period_deviation_pct. The envelope bound
+#   fires first, and it is the right one: the model does not claim to render a perturbation
+#   that large, independently of whether a multiplier sequence could be found.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.0
+  source_oversample_factor: 8
+  seed: 20260802
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 120.0
+  open_quotient: 0.60
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+  jitter:
+    metric: local
+    target_pct: 8.0
+    distribution: uniform
+    max_period_deviation_pct: 5.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 700.0
+      bandwidth_hz: 80.0
+    - frequency_hz: 1100.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 3500.0
+      bandwidth_hz: 180.0
+    - frequency_hz: 4500.0
+      bandwidth_hz: 250.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

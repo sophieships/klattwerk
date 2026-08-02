@@ -1,0 +1,42 @@
+# expected-error: unknown_field
+# location: /source/tilt_db_at_3kHz
+# validation-mode: default
+# why a human writes this: the control is tilt_db_at_3khz, all lowercase, but anyone who
+#   writes "3 kHz" in prose will reach for the SI-looking capital H. Nothing else in the
+#   document is wrong. If unknown fields were ignored the render would quietly use the
+#   default 0 dB tilt while the author reported a 6 dB tilt they never got - which is the
+#   exact failure klattwerk.voice/v1 rejects unknown fields to prevent.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.0
+  source_oversample_factor: 8
+  seed: 20260802
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 120.0
+  open_quotient: 0.60
+  tilt_db_at_3kHz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 700.0
+      bandwidth_hz: 80.0
+    - frequency_hz: 1100.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 3500.0
+      bandwidth_hz: 180.0
+    - frequency_hz: 4500.0
+      bandwidth_hz: 250.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

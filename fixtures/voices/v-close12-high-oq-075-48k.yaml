@@ -1,0 +1,51 @@
+# fixture: v-close12-high-oq-075-48k
+# pattern: V-CLOSE12 (source spec Appendix A.4) - 600/950/2600/3600/4700 Hz,
+#   bandwidths 100/120/150/220/300 Hz
+# profile: mvp-voice-safe-v1
+# suite: boundary - close F1/F2; excluded from the safe-domain grid. The profile above
+#   names the analyzer settings this fixture is analyzed with, not suite membership; no
+#   frozen identifier for the boundary suite exists yet (see fixtures/README.md).
+# safe-domain: OUTSIDE the section 11.2 floor, deliberately, on one clause -
+#   adjacent-formant separation. F2 - F1 = 350 Hz where the floor requires
+#   max(250 Hz, 2 x (B1 + B2) = 440 Hz). Every other clause holds: OQ 0.75 is exactly the
+#   floor ceiling, F1 = 600 >= max(250, 2.5 x 140 = 350), all formants < 6.5 kHz,
+#   B1..B3 in [40, 250], B4..B5 in [80, 500], duration >= 1.0 s.
+# exercises: the high end of the safe open-quotient band (0.75 ceiling) on the A.4
+#   close-F1/F2 pattern. That pattern exists to separate "the pole is where we asked" from
+#   "the cascade magnitude peak is where we asked": two poles this close merge into one
+#   broad peak, so a tracker that reports peaks rather than poles fails here and passes
+#   everywhere else.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.2
+  source_oversample_factor: 8
+  seed: 1732050807
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz: 140.0
+  open_quotient: 0.75
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 600.0
+      bandwidth_hz: 100.0
+    - frequency_hz: 950.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 2600.0
+      bandwidth_hz: 150.0
+    - frequency_hz: 3600.0
+      bandwidth_hz: 220.0
+    - frequency_hz: 4700.0
+      bandwidth_hz: 300.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

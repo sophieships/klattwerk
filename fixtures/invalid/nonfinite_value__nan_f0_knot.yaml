@@ -1,0 +1,47 @@
+# expected-error: nonfinite_value
+# location: /source/f0_hz/points/0/1
+# validation-mode: default
+# why a human writes this: an F0 contour exported from an analysis tool that emits NaN for
+#   unvoiced or unmeasurable frames, pasted in without filtering. This is the fixture that
+#   justifies the semantic finiteness pass: NaN satisfies every JSON Schema numeric bound,
+#   because minimum and maximum are comparisons and every comparison with NaN is false. A
+#   schema-only validator would accept this document and the NaN would propagate through
+#   the phase accumulator into every following sample.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.0
+  source_oversample_factor: 8
+  seed: 20260802
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz:
+    interpolation: linear
+    points:
+      - [0.0, .nan]
+      - [1.0, 120.0]
+  open_quotient: 0.60
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 700.0
+      bandwidth_hz: 80.0
+    - frequency_hz: 1100.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 3500.0
+      bandwidth_hz: 180.0
+    - frequency_hz: 4500.0
+      bandwidth_hz: 250.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"

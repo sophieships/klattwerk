@@ -1,0 +1,43 @@
+# expected-error: empty_trajectory
+# location: /source/f0_hz/points
+# validation-mode: default
+# why a human writes this: a generator or template wrote the trajectory wrapper and then
+#   every knot was filtered out - by a time-window clip, or by a loop that appended
+#   nothing. An empty knot list has no value to hold before the first knot and no value to
+#   hold after the last, so it is not a degenerate constant; it is undefined.
+schema_version: "klattwerk.voice/v1"
+model_version: "cascade-klatt-v1"
+
+render:
+  sample_rate_hz: 48000
+  duration_s: 1.0
+  source_oversample_factor: 8
+  seed: 20260802
+  output_gain_db: -12.0
+  headroom_policy: error
+
+source:
+  f0_hz:
+    interpolation: linear
+    points: []
+  open_quotient: 0.60
+  tilt_db_at_3khz: 6.0
+  voicing_gain_db: -6.0
+  aspiration_gain_db: -60.0
+
+tract:
+  oral_formants:
+    - frequency_hz: 700.0
+      bandwidth_hz: 80.0
+    - frequency_hz: 1100.0
+      bandwidth_hz: 90.0
+    - frequency_hz: 2500.0
+      bandwidth_hz: 120.0
+    - frequency_hz: 3500.0
+      bandwidth_hz: 180.0
+    - frequency_hz: 4500.0
+      bandwidth_hz: 250.0
+
+analysis_request:
+  profile: "mvp-voice-safe-v1"
+  expected_voice_range: "general_50_500_hz"
