@@ -64,6 +64,12 @@ written · **R** = repository-level choice made during Gate 0 with no ADR.
 | D-034 | 2026-08-02 | The JSON Schemas ship inside the wheel (`force-include`) and are located by a packaged-first lookup, so an installed package can validate without the repository tree | coordinator | R | `pyproject.toml`, `klattwerk.spec.schema` |
 | D-035 | 2026-08-02 | Reference platform, floating-point policy and thread policy pinned in `specs/reference-platform-v1.md`, closing O-002 and O-003 | coordinator | R | `specs/reference-platform-v1.md` |
 
+| D-036 | 2026-08-02 | Block fast path evaluates coefficients at the block **midpoint** and the block length drops 16 → 8. Gate 1 measured −62 dB against ADR-006's frozen −80 dB budget; the cause was systematic half-block lag, so the implementation was fixed rather than the budget renegotiated. Measured −82.6 dB / −81.6 dB after the change | coordinator | S | ADR-006 Amendment 1 |
+| D-037 | 2026-08-02 | The 8×/16× render-level convergence comparison may compensate the radiation first difference's analytic half-oversampled-sample delay in addition to the decimator group delay. Both are documented and parameter-free; without it the test measures a 0.651 µs time shift rather than resampling error | coordinator | S | `specs/model-v1.md` §15.5 |
+| D-038 | 2026-08-02 | The §11.1 transfer-response threshold is read as applying to the **unit-peak-normalized** response. Gate 1 showed the raw-absolute reading is unsatisfiable by any two conforming implementations: a single-ulp coefficient difference, which the 5e-14 coefficient budget explicitly permits, produces ~1.5e-10 raw response error near a high-Q resonance | coordinator | S | `tests/model/test_resonator_analytic.py` |
+| D-039 | 2026-08-02 | Programming-contract violations (out-of-range seed, malformed state, impulse position outside the array) raise Python builtins; `ModelError` is reserved for render-domain refusals named in model-v1 §17. Requests from the RNG and probe agents for new codes are declined on that boundary | coordinator | R | `src/klattwerk/model/errors.py` |
+| D-040 | 2026-08-02 | An earlier draft of `specs/reference-platform-v1.md` claimed the project is FMA-free by construction. Gate 1 measurement disproved it — SciPy 1.18.0 on arm64 contracts `lfilter`'s update into FMA. Corrected in place; the resonator probes the installed build's rounding profile and fails loudly on an unrecognized one | coordinator | S | `specs/reference-platform-v1.md` §3 |
+
 ---
 
 ## Open Gate 0 items

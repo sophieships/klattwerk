@@ -82,9 +82,14 @@ FLUTTER_F0_SCALE: Final[float] = 100.0
 
 N_ORAL_FORMANTS: Final[int] = 5
 
-#: Block length in samples for the time-varying fast path (ADR-006). The per-sample
-#: scalar reference remains in the repository and is the correctness baseline.
-TIME_VARYING_BLOCK_LEN: Final[int] = 16
+#: Block length in samples for the time-varying fast path (ADR-006). Coefficients are
+#: evaluated at the block MIDPOINT, not its leading edge: holding a parameter at its
+#: block-start value delays every trajectory by half a block, and that systematic lag —
+#: not the staircase itself — dominates the fast path's error against the per-sample
+#: reference. Midpoint evaluation is unbiased. The per-sample scalar reference remains in
+#: the repository and is the correctness baseline. See ADR-006 for the measurements that
+#: fixed both this value and the evaluation point.
+TIME_VARYING_BLOCK_LEN: Final[int] = 8
 
 # --- stochastic streams ---------------------------------------------------------------
 

@@ -15,7 +15,7 @@ newer ADR (see ADR-000 for the template and lifecycle rules). Where an ADR and
 | [ADR-003](ADR-003-oversampling-and-decimation.md) | Source oversampling factors and the deterministic Kaiser FIR decimator | accepted |
 | [ADR-004](ADR-004-source-tap-order-and-amplitude-semantics.md) | Frozen source tap order and unitless-dB amplitude semantics | accepted |
 | [ADR-005](ADR-005-public-name-and-executables.md) | Public name `klattwerk`; frozen executables and identifier strings | accepted |
-| [ADR-006](ADR-006-time-varying-filter-evaluation.md) | Per-sample reference plus a bounded-error 16-sample block fast path | accepted |
+| [ADR-006](ADR-006-time-varying-filter-evaluation.md) | Per-sample reference plus a bounded-error 8-sample midpoint block fast path | accepted (amended) |
 | [ADR-007](ADR-007-golden-artifact-policy.md) | Golden renders are manifests plus hashes; WAVs are never committed | accepted |
 
 ## Numbering rule
