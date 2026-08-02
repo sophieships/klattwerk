@@ -183,8 +183,16 @@ def synthesize(track: ParamTrack, config: SynthConfig = SynthConfig(), seed: int
 
 Pipeline as diagrammed above; returns float64, not normalized (writers normalize).
 Integration tests close the loop: for masc/fem × a/i/u, `measure_f0` within 3%,
-F1/F2 within ~8%, F3 within ~10%; `alpha_ratio` and `hnr` order breathy < modal;
-output finite, non-silent.
+F1/F2 within ~8% (12% for low-F1/high-f0 cells, a known LPC bias under glottal
+rolloff), F3 within ~10%; `hnr` orders breathy < modal; output finite, non-silent.
+
+Note on `alpha_ratio`: broadband band-energy ratios are confounded by aspiration
+noise — strong `ah` fills 1–5 kHz, so a breathy preset can measure a *higher*
+alpha ratio than a modal one even though its harmonic tilt is steeper (this is
+why the clinical literature uses harmonic-based measures like H1−A3 for tilt in
+breathy voice). The alpha-ratio ordering test therefore isolates the tilt
+pathway by muting `ah` on both tracks; `hnr` carries the breathiness ordering on
+the full presets.
 
 ### `cli.py` + `web/` (wave 2)
 
