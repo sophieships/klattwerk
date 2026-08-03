@@ -168,6 +168,70 @@ class TestIntegrityShortCircuit:
         json.dumps(nan_result.to_document(), allow_nan=False)
 
 
+class TestConfigurationValidation:
+    """An impossible profile must raise identically on corrupt and clean audio."""
+
+    def test_absurd_profile_rejected_on_corrupt_audio(self) -> None:
+        corrupt = np.full(_FS // 10, np.nan)
+        with pytest.raises(ValueError, match="n_formants"):
+            analyze(corrupt, _FS, AnalysisProfile(n_formants=50))
+
+    def test_same_rejection_on_clean_audio(self) -> None:
+        clean = _voiced_signal(duration_s=0.2)
+        with pytest.raises(ValueError, match="n_formants"):
+            analyze(clean, _FS, AnalysisProfile(n_formants=50))
+
+    def test_inverted_f0_range_rejected(self) -> None:
+        with pytest.raises(ValueError, match="f0_max_hz"):
+            analyze(np.zeros(_FS // 10), _FS, AnalysisProfile(f0_min_hz=400.0, f0_max_hz=100.0))
+
+    def test_f0_max_beyond_quarter_rate_rejected(self) -> None:
+        with pytest.raises(ValueError, match="sample_rate_hz/4"):
+            analyze(np.zeros(_FS // 10), _FS, AnalysisProfile(f0_max_hz=20000.0))
+
+    def test_ceiling_above_nyquist_rejected(self) -> None:
+        with pytest.raises(ValueError, match="formant_ceiling_hz"):
+            analyze(np.zeros(_FS // 10), _FS, AnalysisProfile(formant_ceiling_hz=30000.0))
+
+
+@pytest.fixture(scope="module")
+def barely_voiced_result() -> AnalysisResult:
+    voiced = _voiced_signal(duration_s=0.45)
+    x = np.concatenate([voiced, np.zeros(_FS)])
+    return analyze(x, _FS)
+
+
+class TestVoicingConfidenceScaling:
+    """Barely-voiced signals cannot carry full-confidence perturbation numbers."""
+
+    def test_above_gate_but_sparsely_voiced(self, barely_voiced_result: AnalysisResult) -> None:
+        assert 0.2 <= barely_voiced_result.f0_voiced_fraction < 0.5
+        assert barely_voiced_result.f0.status == "ok"
+
+    def test_jitter_confidence_scaled(self, barely_voiced_result: AnalysisResult) -> None:
+        vf = barely_voiced_result.f0_voiced_fraction
+        jitter = barely_voiced_result.jitter_local_pct
+        assert jitter.status == "ok"
+        assert jitter.confidence < 1.0
+        # Scaled = unscaled * vf with unscaled <= 1, so scaled <= vf.
+        assert jitter.confidence <= vf + 1e-12
+        assert jitter.details["voiced_fraction"] == pytest.approx(vf)
+
+    def test_shimmer_confidence_scaled(self, barely_voiced_result: AnalysisResult) -> None:
+        vf = barely_voiced_result.f0_voiced_fraction
+        shimmer = barely_voiced_result.shimmer_local_pct
+        assert shimmer.status == "ok"
+        assert shimmer.confidence <= vf + 1e-12
+        assert shimmer.details["voiced_fraction"] == pytest.approx(vf)
+
+    def test_fully_voiced_signal_keeps_high_confidence(
+        self, voiced_result: AnalysisResult
+    ) -> None:
+        # Coverage scaling must not punish a signal that is voiced throughout.
+        assert voiced_result.f0_voiced_fraction > 0.9
+        assert voiced_result.jitter_local_pct.confidence > 0.5
+
+
 _ESTIMATE_KEYS = {"value", "unit", "confidence", "status", "method", "details"}
 
 

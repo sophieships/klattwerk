@@ -9,26 +9,38 @@ module accepts expected or reference parameter values.
 
 Identifiability policy (normative, and documented only here)
 ------------------------------------------------------------
-1. **Integrity first.** :func:`klattwerk_analysis.audio.integrity_report` runs
+1. **Configuration before content.** The sample rate and the profile are
+   validated before any audio is examined, so whether a configuration is
+   possible can never depend on what the samples contain: an impossible
+   profile raises the same :class:`ValueError` on corrupt and clean signals
+   alike. The checks are the union of every estimator's own constraints
+   (F0 range ordering and positivity, ``f0_max_hz`` at most a quarter of the
+   sample rate, formant count in ``[1, 9]``, formant ceiling in
+   ``(100, Nyquist]``).
+2. **Integrity next.** :func:`klattwerk_analysis.audio.integrity_report` runs
    before anything else. A ``"failed"`` report (empty signal or any non-finite
    sample) short-circuits *every* estimator: each estimate is returned with
    ``status="failed"`` and ``details["reason"] = "integrity_failed"``. No
    estimator ever sees corrupt audio, and no exception escapes for it.
-2. **F0 seeds the cycle-domain measures.** F0 is tracked and summarized
+3. **F0 seeds the cycle-domain measures.** F0 is tracked and summarized
    first. When the F0 summary is not ``"ok"``, cycle boundaries cannot be
    seeded, so jitter and shimmer are inconclusive with reason
    ``"f0_unavailable"``. Spectral tilt still runs, without the F0 prior
    (its harmonic sampling degrades to a smoothed periodogram); HNR and
    formants always run, because they need only the profile's search ranges,
    never an F0 value.
-3. **Voicing floor.** When the F0 track's voiced fraction is below
+4. **Voicing floor.** When the F0 track's voiced fraction is below
    ``0.2`` (:data:`_MIN_VOICED_FRACTION`), the signal is dominantly unvoiced
    and cycle- or source-domain measures over the sparse voiced islands would
    be unrepresentative: jitter, shimmer, and tilt are inconclusive with
    reason ``"insufficient_voicing"``, even when a weak F0 number exists.
    (They are never run in that case — the demotion is decided up front, so
    the outcome cannot depend on what a misleading run would have returned.)
-4. **Inconclusive is success.** Estimates demoted by this policy carry the
+   Above the floor, the jitter and shimmer summary confidences are scaled
+   by the F0 track's voiced fraction — the same coverage scaling the HNR
+   summary applies — so confidence rises continuously from the gate instead
+   of jumping to full strength at a voiced fraction of ``0.2``.
+5. **Inconclusive is success.** Estimates demoted by this policy carry the
    orchestrator's method id and a machine-readable reason; they are ordinary
    results, not errors.
 
@@ -40,7 +52,8 @@ is guaranteed free of NaN/Inf — it is validated against
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -209,6 +222,86 @@ class AnalysisResult:
         return document
 
 
+def _validate_configuration(profile: AnalysisProfile, sample_rate_hz: int) -> None:
+    """Reject impossible configurations before any audio is examined.
+
+    Policy point 1: whether a configuration is possible must never depend on
+    what the samples contain, so these checks run before the integrity gate
+    and raise the same :class:`ValueError` on corrupt and clean signals
+    alike. The bounds are the union of every estimator's own constraints.
+
+    Parameters
+    ----------
+    profile : AnalysisProfile
+        The profile to validate.
+    sample_rate_hz : int
+        Sample rate the analysis would run at.
+
+    Raises
+    ------
+    ValueError
+        If the sample rate is not a positive integer or any profile field
+        is outside the analyzable range for that rate.
+    """
+    if isinstance(sample_rate_hz, bool) or not isinstance(sample_rate_hz, int):
+        raise ValueError(
+            f"sample_rate_hz must be an int, got {type(sample_rate_hz).__name__}"
+        )
+    if sample_rate_hz <= 0:
+        raise ValueError(f"sample_rate_hz must be positive, got {sample_rate_hz}")
+
+    f0_min = float(profile.f0_min_hz)
+    f0_max = float(profile.f0_max_hz)
+    if not (math.isfinite(f0_min) and f0_min > 0.0):
+        raise ValueError(f"f0_min_hz must be finite and positive, got {profile.f0_min_hz!r}")
+    if not (math.isfinite(f0_max) and f0_max > f0_min):
+        raise ValueError(
+            f"f0_max_hz must be finite and exceed f0_min_hz, got {profile.f0_max_hz!r}"
+        )
+    if f0_max > sample_rate_hz / 4.0:
+        # The strictest estimator constraint (HNR needs >= 4 samples/period).
+        raise ValueError(
+            f"f0_max_hz must be at most sample_rate_hz/4 "
+            f"({sample_rate_hz / 4.0} Hz), got {f0_max}"
+        )
+
+    if isinstance(profile.n_formants, bool) or not isinstance(profile.n_formants, int):
+        raise ValueError(
+            f"n_formants must be an int, got {type(profile.n_formants).__name__}"
+        )
+    if not 1 <= profile.n_formants <= 9:
+        raise ValueError(f"n_formants must be in [1, 9], got {profile.n_formants}")
+
+    ceiling = float(profile.formant_ceiling_hz)
+    if not (math.isfinite(ceiling) and 100.0 < ceiling <= sample_rate_hz / 2.0):
+        raise ValueError(
+            f"formant_ceiling_hz must be in (100, sample_rate_hz/2], got "
+            f"{profile.formant_ceiling_hz!r} at fs={sample_rate_hz}"
+        )
+
+
+def _scale_by_voicing(estimate: ScalarEstimate, voiced_fraction: float) -> ScalarEstimate:
+    """Scale an "ok" perturbation summary's confidence by the voiced fraction.
+
+    Policy point 4: without this, a signal voiced barely above the 0.2 floor
+    could carry full-confidence jitter/shimmer numbers while the HNR summary
+    (which scales by coverage) reports weak confidence for the same signal.
+    Non-"ok" estimates pass through unchanged.
+    """
+    if estimate.status != "ok":
+        return estimate
+    scaled = min(1.0, max(0.0, estimate.confidence * voiced_fraction))
+    return replace(
+        estimate,
+        confidence=scaled,
+        details={
+            **estimate.details,
+            "voiced_fraction": float(voiced_fraction),
+            "confidence_note": "scaled by F0-track voiced fraction (orchestrator policy)",
+        },
+    )
+
+
 def _formants_document(formants: FormantsResult) -> dict:
     """JSON-ready document for a :class:`FormantsResult`."""
     return {
@@ -246,7 +339,7 @@ def _failed_formants(n_formants: int, reason: str) -> FormantsResult:
 def _short_circuit_result(
     integrity: IntegrityReport, profile: AnalysisProfile, sample_rate_hz: int
 ) -> AnalysisResult:
-    """Every estimate failed with reason ``"integrity_failed"`` (policy 1)."""
+    """Every estimate failed with reason ``"integrity_failed"`` (policy 2)."""
     return AnalysisResult(
         integrity=integrity,
         f0=_failed_estimate("hz", _REASON_INTEGRITY),
@@ -296,12 +389,16 @@ def analyze(
     active_profile = profile if profile is not None else AnalysisProfile()
     signal = np.asarray(samples, dtype=np.float64)
 
-    # Policy 1: integrity first; a failed report short-circuits everything.
+    # Policy 1: configuration before content — an impossible profile raises
+    # identically whether the audio turns out corrupt or clean.
+    _validate_configuration(active_profile, sample_rate_hz)
+
+    # Policy 2: integrity next; a failed report short-circuits everything.
     integrity = integrity_report(signal, sample_rate_hz)
     if integrity.status == "failed":
         return _short_circuit_result(integrity, active_profile, int(sample_rate_hz))
 
-    # Policy 2: F0 seeds the cycle-domain measures.
+    # Policy 3: F0 seeds the cycle-domain measures.
     f0_track = track_f0(
         signal,
         sample_rate_hz,
@@ -326,7 +423,7 @@ def analyze(
             f0_status=f0.status,
         )
         if voiced_fraction < _MIN_VOICED_FRACTION:
-            # Policy 3: dominantly unvoiced signal — no tilt either.
+            # Policy 4: dominantly unvoiced signal — no tilt either.
             tilt = inconclusive(
                 "db",
                 _ORCHESTRATOR_METHOD,
@@ -338,7 +435,7 @@ def analyze(
             # Tilt can run without the F0 prior (periodogram envelope).
             tilt = residual_tilt_db_at_3khz(signal, sample_rate_hz, f0_hz=None)
     elif voiced_fraction < _MIN_VOICED_FRACTION:
-        # Policy 3: a weak F0 number exists, but the voiced islands are too
+        # Policy 4: a weak F0 number exists, but the voiced islands are too
         # sparse for representative cycle- or source-domain measures.
         demotion_details: dict[str, float | int | str] = {
             "voiced_fraction": voiced_fraction,
@@ -355,8 +452,10 @@ def analyze(
         )
     else:
         cycles = find_cycles(signal, sample_rate_hz, f0_prior)
-        jitter = local_jitter_pct(cycles)
-        shimmer = local_shimmer_pct(cycles)
+        # Policy 4: coverage scaling — barely-voiced signals cannot carry
+        # full-confidence perturbation numbers.
+        jitter = _scale_by_voicing(local_jitter_pct(cycles), voiced_fraction)
+        shimmer = _scale_by_voicing(local_shimmer_pct(cycles), voiced_fraction)
         tilt = residual_tilt_db_at_3khz(signal, sample_rate_hz, f0_hz=f0_prior)
 
     # HNR and formants need only the profile's ranges, never an F0 value;

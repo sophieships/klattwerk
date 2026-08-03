@@ -98,3 +98,36 @@ def test_garbage_file_error_envelope(tmp_path: Path) -> None:
     assert result.exit_code == 1
     envelope = json.loads(result.stderr)
     assert set(envelope) == {"error"}
+
+
+def _corrupt_wav(tmp_path: Path) -> Path:
+    path = tmp_path / "corrupt.wav"
+    sf.write(path, np.full(4410, np.nan), _FS, subtype="FLOAT")
+    return path
+
+
+def test_corrupt_audio_with_impossible_profile_exits_1(tmp_path: Path) -> None:
+    # Whether a configuration is impossible must not depend on audio content:
+    # corrupt audio plus an absurd profile is the same invalid_input envelope
+    # as clean audio plus that profile, never a successful failed-slot document.
+    result = runner.invoke(app, [str(_corrupt_wav(tmp_path)), "--n-formants", "50"])
+    assert result.exit_code == 1
+    envelope = json.loads(result.stderr)
+    assert envelope["error"]["type"] == "invalid_input"
+    assert "n_formants" in envelope["error"]["message"]
+
+
+def test_corrupt_audio_with_valid_profile_still_succeeds(tmp_path: Path) -> None:
+    result = runner.invoke(app, [str(_corrupt_wav(tmp_path))])
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert document["integrity"]["status"] == "failed"
+
+
+def test_json_into_missing_directory_error_envelope(wav_path: Path, tmp_path: Path) -> None:
+    out_path = tmp_path / "no" / "such" / "dir" / "analysis.json"
+    result = runner.invoke(app, [str(wav_path), "--json", str(out_path)])
+    assert result.exit_code == 1
+    envelope = json.loads(result.stderr)
+    assert envelope["error"]["type"] == "unwritable_output"
+    assert envelope["error"]["path"] == str(out_path)

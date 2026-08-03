@@ -14,9 +14,9 @@ to find, so an analysis can never be steered toward a hoped-for result.
 Exit codes
 ----------
 - ``0`` — analysis completed; inconclusive estimates are still success.
-- ``1`` — the input file was unreadable or malformed (or the options formed
-  an impossible analysis configuration); a one-object JSON error envelope is
-  printed to stderr.
+- ``1`` — the input file was unreadable or malformed, the options formed an
+  impossible analysis configuration, or the ``--json`` output path could not
+  be written; a one-object JSON error envelope is printed to stderr.
 """
 
 from __future__ import annotations
@@ -92,7 +92,10 @@ def main(
         print(serialized)
         return
 
-    json_path.write_text(serialized + "\n", encoding="utf-8")
+    try:
+        json_path.write_text(serialized + "\n", encoding="utf-8")
+    except OSError as error:
+        _fail("unwritable_output", str(error), json_path)
     f0_doc = document["estimates"]["f0_hz"]
     f0_text = f"{f0_doc['value']:.2f} hz" if f0_doc["value"] is not None else f0_doc["status"]
     print(
