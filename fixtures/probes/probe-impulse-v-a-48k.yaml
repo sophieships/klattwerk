@@ -1,0 +1,17 @@
+# fixture: probe-impulse-v-a-48k
+# exercises: the V-A cascade measured target-blind. A unit impulse has an exactly flat
+#   magnitude spectrum, so the cascade's response to it IS the transfer function the
+#   formant controls claim to realize (charter section 3.8: F/B are pole parameters,
+#   validated by probes, never by FFT-peak positions). The golden hash freezes the
+#   block-path response on the reference platform; the probe stream is diagnostic and is
+#   never consumed by a voice render (model-v1 section 10.2).
+probe: impulse
+sample_rate_hz: 48000
+n_samples: 8192
+amplitude: 1.0
+position: 0
+tract:
+  formants_hz: [700.0, 1100.0, 2500.0, 3500.0, 4500.0]
+  bandwidths_hz: [80.0, 90.0, 120.0, 180.0, 250.0]
+golden:
+  response_sha256: cfa63902e18d8ae160d263931869abc6235a1bc0001d07b1530d518ced34887c
