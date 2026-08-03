@@ -130,6 +130,92 @@ def test_constant_amplitude_shimmer_floor() -> None:
     assert est.value < 0.05
 
 
+def _broadband_train(cutoff_frac: float, f0_hz: float = 137.7, dur_s: float = 1.5) -> np.ndarray:
+    """Perfectly periodic band-limited pulse train, no formant shaping.
+
+    The pulse kernel is a Hann-windowed sinc with cutoff ``cutoff_frac``
+    times Nyquist; at 0.9 the correlation main lobe spans ~2 samples, the
+    adversarial case for sub-sample refinement. True jitter and shimmer
+    are exactly zero by construction.
+    """
+    half = 40
+    n = int(round(dur_s * FS))
+    x = np.zeros(n)
+    t = 0.02
+    while t < dur_s - (half + 2) / FS:
+        center = t * FS
+        idx = np.arange(int(np.ceil(center)) - half, int(np.floor(center)) + half + 1)
+        idx = idx[(idx >= 0) & (idx < n)]
+        arg = idx - center
+        window = 0.5 * (1.0 + np.cos(np.pi * arg / (half + 1)))
+        x[idx] += cutoff_frac * np.sinc(cutoff_frac * arg) * window
+        t += 1.0 / f0_hz
+    return x
+
+
+def test_broadband_periodic_train_stays_honest() -> None:
+    """0.9-Nyquist periodic train: truth is exactly 0 for both metrics.
+
+    Regression for the pseudo-perturbation floor: parabolic-only
+    refinement reported ~1.3% jitter / ~3.3% shimmer here as "ok" at high
+    confidence. The estimates must now be near truth AND carry a recorded
+    measurement floor that brackets them, with confidence discounted.
+    """
+    track = find_cycles(_broadband_train(0.9), FS, 140.0)
+    assert track.status == "ok"
+    jitter = local_jitter_pct(track)
+    shimmer = local_shimmer_pct(track)
+    assert jitter.status == "ok" and shimmer.status == "ok"
+    print(
+        f"0.9-Nyquist floors: jitter {jitter.value:.5f}% (limit 0.02%), "
+        f"shimmer {shimmer.value:.5f}% (limit 0.15%)"
+    )
+    assert jitter.value < 0.02
+    assert shimmer.value < 0.15
+    for est in (jitter, shimmer):
+        floor = est.details["measurement_floor_pct"]
+        assert floor > 0.0
+        # The recorded floor must bracket the residual, so the value is
+        # within the discount region and confidence is honestly low.
+        assert est.value < 3.0 * floor
+        assert est.confidence < 0.5
+
+
+def test_moderate_band_periodic_train_floor() -> None:
+    """0.5-Nyquist periodic train: residuals far below meaningful levels."""
+    track = find_cycles(_broadband_train(0.5), FS, 140.0)
+    jitter = local_jitter_pct(track)
+    shimmer = local_shimmer_pct(track)
+    print(f"0.5-Nyquist floors: jitter {jitter.value:.6f}%, shimmer {shimmer.value:.6f}%")
+    assert jitter.value < 0.005
+    assert shimmer.value < 0.005
+
+
+def test_pure_sine_shimmer_floor() -> None:
+    """Pure 200 Hz sine: true shimmer exactly 0.
+
+    Regression for the window-edge sampling-phase ripple that reported
+    0.59% shimmer at confidence 1.0: the sine's true minimum lies outside
+    the boundary-centered amplitude window, so integer-clipped window
+    edges wobbled with sampling phase. Exact continuous-time endpoint
+    evaluation must hold the value near zero, with the floor on record.
+    """
+    t = np.arange(int(1.0 * FS)) / FS
+    track = find_cycles(0.5 * np.sin(2.0 * np.pi * 200.0 * t), FS, 200.0)
+    shimmer = local_shimmer_pct(track)
+    jitter = local_jitter_pct(track)
+    assert shimmer.status == "ok"
+    print(
+        f"pure-sine floors: shimmer {shimmer.value:.6f}% (limit 0.01%), "
+        f"jitter {jitter.value:.6f}%"
+    )
+    assert shimmer.value < 0.01
+    assert jitter.value < 0.001
+    assert "measurement_floor_pct" in shimmer.details
+    # A shimmer this far under its floor must not claim high confidence.
+    assert shimmer.confidence < 0.5
+
+
 # --- recovery of known perturbations ---------------------------------------
 
 

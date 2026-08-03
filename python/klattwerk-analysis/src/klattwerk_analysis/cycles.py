@@ -6,17 +6,17 @@ placed on the strongest waveform peak, each successive boundary is the lag
 that maximizes the zero-mean normalized cross-correlation (ZNCC) between a
 template segment and the candidate segment roughly one period away, searched
 over a window around the expected period, then refined to sub-sample
-precision by parabolic interpolation of the correlation peak. Sub-sample
-refinement is load-bearing for perturbation measurement: at typical F0 one
-sample is 0.2--0.5 % of a period, so integer-sample boundaries would floor
-the measurable jitter at the same order as the quantities under test.
+precision. Sub-sample refinement is load-bearing for perturbation
+measurement: at typical F0 one sample is 0.2--0.5 % of a period, so
+integer-sample boundaries would floor the measurable jitter at the same
+order as the quantities under test.
 
 Anchor choice
-    The anchor is the largest-magnitude sample after the first 5 ms of the
-    signal (the signal contract allows filter startup transients in the
-    first few milliseconds). Tracking proceeds both backward and forward
-    from the anchor, so leading silence or a slow onset costs only the
-    cycles that genuinely fail to match.
+    The anchor is the largest-magnitude sample of the low-passed matching
+    copy after the first 5 ms of the signal (the signal contract allows
+    filter startup transients in the first few milliseconds). Tracking
+    proceeds both backward and forward from the anchor, so leading silence
+    or a slow onset costs only the cycles that genuinely fail to match.
 
 Template and search window
     The template spans 60 % of the locally expected period, anchored at the
@@ -33,11 +33,35 @@ Template and search window
     the F0 prior for the first transition and the last accepted lag after
     that.
 
+Matching low-pass and sub-sample refinement
+    Boundary matching runs on a zero-phase low-passed copy of the signal
+    (windowed-sinc FIR, cutoff at half of Nyquist). Near-Nyquist signal
+    content breaks sub-sample correlation refinement in two ways: the
+    correlation main lobe narrows to a couple of samples, so a three-point
+    parabola cannot place it, and — measured empirically on constructed
+    0.9-Nyquist pulse trains — even the exact continuous-lag ZNCC of an
+    integer-anchored windowed template wobbles with sampling phase,
+    because the window-edge terms of both covariance and normalization
+    are aliased sums of the squared (bandwidth-doubled) signal. All
+    periodicity information for the contract's 50--500 Hz F0 range lives
+    far below half of Nyquist, and zero-phase filtering delays every cycle
+    equally, so matching on the low-passed copy changes no period while
+    removing the wobble. The surviving refinement error is then dominated
+    by interpolation quality, and the lag is refined on the exact
+    continuous-lag ZNCC: the low-passed signal is reconstructed at
+    fractionally shifted candidate positions with a Hann-windowed-sinc
+    interpolator (the principled reconstructor for sampled band-limited
+    data), the full normalized correlation is recomputed on a 1/16-lag
+    grid within one lag of the integer peak, and the vertex of a parabola
+    through the best fine-grid triplet gives the final position and value.
+    Amplitude extrema (measured on the raw signal, see below) are refined
+    on the same interpolator.
+
 Acceptance rule
     A transition is accepted iff (a) the correlation peak lies strictly
     inside the search window -- a peak pinned to a window edge means the
-    true maximum may lie outside; (b) the peak ZNCC is at least 0.5,
-    comparable to Praat's default voicing threshold, below which the
+    true maximum may lie outside; (b) the refined peak ZNCC is at least
+    0.5, comparable to Praat's default voicing threshold, below which the
     periodicity hypothesis is not meaningfully supported; and (c) the
     refined lag stays within [0.5, 2.0] times the prior period, an octave
     guard against slow drift away from the seeded search region. Tracking
@@ -45,19 +69,33 @@ Acceptance rule
     cycles form one contiguous run.
 
 Per-cycle amplitude
-    The amplitude of cycle ``k`` is the peak-to-peak value (maximum minus
-    minimum) of the waveform within half a local period centered on the
-    cycle's left boundary (boundary +/- 37.5 % of the cycle's period), with
-    each extremum refined by parabolic interpolation through its two
-    neighbor samples. Boundaries sit on the excitation's dominant waveform
+    Amplitudes are measured on the RAW signal — absolute levels are part
+    of the contract and the matching low-pass exists only to stabilize
+    timing. The amplitude of cycle ``k`` is the peak-to-peak value
+    (maximum minus minimum) of the band-limited waveform within half a
+    local period
+    centered on the cycle's left boundary (boundary +/- 37.5 % of the
+    cycle's period). Boundaries sit on the excitation's dominant waveform
     peak -- which may be a positive or a negative lobe -- so a window
     centered there captures the whole excitation event of one cycle while
     excluding its neighbors, regardless of waveform polarity; a window
     spanning boundary-to-boundary would straddle the next excitation.
-    Parabolic refinement of the extrema matters for the same reason as
-    sub-sample boundaries: on the integer grid the sampled peak height
-    varies with sampling phase by up to a few tenths of a percent for
-    formant-range components, which would floor the measurable shimmer.
+    Interior extrema are refined on the windowed-sinc interpolant (see
+    above), and the two window endpoints are evaluated at their exact
+    continuous-time positions: clipping the window to the integer grid
+    would make the value measured at a non-extremal endpoint wobble with
+    sampling phase from cycle to cycle -- up to the local slope times one
+    sample -- manufacturing pseudo-shimmer on signals whose true extremum
+    lies outside the window (e.g. a pure sine).
+
+Measurement-floor diagnostics
+    The residual refinement error grows with the fraction of signal energy
+    near Nyquist, where even band-limited interpolation from a finite
+    support degrades. ``find_cycles`` therefore records the fraction of
+    spectral energy above half the Nyquist frequency
+    (``high_band_energy_fraction``) plus the sample rate in ``details`` so
+    downstream estimators can derive and report an honest measurement
+    floor for their perturbation values.
 """
 
 from __future__ import annotations
@@ -82,7 +120,7 @@ _TEMPLATE_FRACTION = 0.6
 #: period, centered on the cycle's left boundary.
 _AMPLITUDE_HALF_FRACTION = 0.375
 
-#: Minimum peak ZNCC for a transition to be accepted.
+#: Minimum refined peak ZNCC for a transition to be accepted.
 _MIN_CORRELATION = 0.5
 
 #: Octave guard: accepted lags must stay within these multiples of the prior.
@@ -93,6 +131,23 @@ _MIN_PERIOD_SAMPLES = 16
 
 #: Minimum number of accepted periods for an "ok" track.
 _MIN_PERIODS_OK = 3
+
+#: Half-support of the windowed-sinc interpolator, in samples.
+_INTERP_HALF_WIDTH = 12
+
+#: Cutoff of the zero-phase matching low-pass, in cycles per sample
+#: (0.25 = half of Nyquist); see the module docstring.
+_MATCH_LOWPASS_CUTOFF = 0.25
+
+#: Half-support of the matching low-pass FIR, in samples.
+_MATCH_LOWPASS_HALF_WIDTH = 48
+
+#: Fine-grid resolution for band-limited extremum refinement, per sample.
+_FINE_STEPS_PER_SAMPLE = 16
+
+#: Fraction of Nyquist above which spectral energy counts as "high band"
+#: for the measurement-floor diagnostics.
+_HIGH_BAND_START_FRACTION = 0.5
 
 
 @dataclass(frozen=True, eq=False)
@@ -110,18 +165,20 @@ class CycleTrack:
         is ``boundary_times_s[k + 1] - boundary_times_s[k]``.
     amplitudes : numpy.ndarray
         One peak-to-peak amplitude per accepted cycle (same length as
-        ``periods_s``): the boundary-centered window and parabolic extremum
-        refinement are documented in the module docstring.
+        ``periods_s``): the boundary-centered window and band-limited
+        extremum refinement are documented in the module docstring.
     match_correlations : numpy.ndarray
-        Peak ZNCC of each accepted boundary transition, in ``[-1, 1]``,
-        same length as ``periods_s``.
+        Refined peak ZNCC of each accepted boundary transition, in
+        ``[-1, 1]``, same length as ``periods_s``.
     status : Status
         ``"ok"`` when at least three periods were accepted, otherwise
         ``"inconclusive"`` (silence, noise, too-short input, or too few
         matching cycles). Never ``"failed"``.
     details : dict of str to float, int, or str
         Diagnostics: anchor position, thresholds in force, stop reasons for
-        each tracking direction, and summary statistics.
+        each tracking direction, summary statistics, and the sample rate
+        plus high-band energy fraction that feed downstream
+        measurement-floor estimates.
 
     Raises
     ------
@@ -233,14 +290,15 @@ def find_cycles(
     if signal.size < guard + int(math.ceil(3.5 * period_prior)):
         return _inconclusive_track("signal too short for cycle tracking", f0)
 
-    magnitudes = np.abs(signal[guard:])
+    matching = _matching_lowpass(signal)
+    magnitudes = np.abs(matching[guard:])
     if float(magnitudes.max()) <= 0.0:
-        return _inconclusive_track("silent input", f0)
+        return _inconclusive_track("no energy below the matching low-pass cutoff", f0)
     anchor = guard + int(np.argmax(magnitudes))
 
     window = jump / 100.0
-    back_marks, back_corrs, back_stop = _track(signal, anchor, period_prior, window, -1)
-    fwd_marks, fwd_corrs, fwd_stop = _track(signal, anchor, period_prior, window, +1)
+    back_marks, back_corrs, back_stop = _track(matching, anchor, period_prior, window, -1)
+    fwd_marks, fwd_corrs, fwd_stop = _track(matching, anchor, period_prior, window, +1)
 
     marks = back_marks[::-1] + [float(anchor)] + fwd_marks
     correlations = back_corrs[::-1] + fwd_corrs
@@ -254,6 +312,8 @@ def find_cycles(
         "n_periods": int(n_periods),
         "anchor_time_s": anchor / fs,
         "f0_prior_hz": f0,
+        "sample_rate_hz": fs,
+        "high_band_energy_fraction": _high_band_energy_fraction(signal),
         "search_window_pct": jump,
         "template_fraction": _TEMPLATE_FRACTION,
         "amplitude_half_window_fraction": _AMPLITUDE_HALF_FRACTION,
@@ -300,8 +360,8 @@ def _track(
     """Track boundaries from ``anchor`` in one direction.
 
     Returns the accepted marks (sample positions, sub-sample precise, in
-    encounter order), the peak ZNCC of each accepted transition, and the
-    reason tracking stopped.
+    encounter order), the refined peak ZNCC of each accepted transition,
+    and the reason tracking stopped.
     """
     marks: list[float] = []
     correlations: list[float] = []
@@ -314,13 +374,14 @@ def _track(
         lag_hi = int(math.ceil(expected * (1.0 + window)))
         if lag_hi - lag_lo < 3:
             return marks, correlations, "degenerate_search_window"
-        # One extra lag on each side so the acceptance-range peak always has
-        # both parabola neighbors available.
+        # One extra lag on each side so an acceptance-range peak always has
+        # integer neighbors, and one further sample of headroom so the
+        # fine-grid refinement over +/- one lag stays inside the signal.
         lo_ext, hi_ext = lag_lo - 1, lag_hi + 1
         if direction > 0:
-            if start + hi_ext + length > signal.size:
+            if start + hi_ext + 1 + length > signal.size:
                 return marks, correlations, "end_of_signal"
-        elif start - hi_ext < 0 or start + length > signal.size:
+        elif start - hi_ext - 1 < 0 or start + length > signal.size:
             return marks, correlations, "end_of_signal"
 
         rho = _zncc_by_lag(signal, start, length, lo_ext, hi_ext, direction)
@@ -328,13 +389,9 @@ def _track(
         lag_int = lo_ext + peak_index
         if lag_int <= lag_lo or lag_int >= lag_hi:
             return marks, correlations, "peak_at_window_edge"
-        peak_rho = float(rho[peak_index])
+        lag_sub, peak_rho = _refine_lag_zncc(signal, start, length, lag_int, direction)
         if peak_rho < _MIN_CORRELATION:
             return marks, correlations, "low_correlation"
-        offset = _parabolic_offset(
-            float(rho[peak_index - 1]), peak_rho, float(rho[peak_index + 1])
-        )
-        lag_sub = lag_int + offset
         low, high = _PERIOD_PRIOR_BOUNDS
         if not low * period_prior <= lag_sub <= high * period_prior:
             return marks, correlations, "period_outside_prior_bounds"
@@ -343,6 +400,22 @@ def _track(
         marks.append(position)
         correlations.append(min(1.0, max(-1.0, peak_rho)))
         expected = lag_sub
+
+
+def _matching_lowpass(signal: np.ndarray) -> np.ndarray:
+    """Zero-phase low-passed copy of ``signal`` for boundary matching.
+
+    Blackman-windowed-sinc FIR at ``_MATCH_LOWPASS_CUTOFF`` cycles per
+    sample (half of Nyquist), applied by symmetric same-length convolution
+    so every cycle is delayed equally and no period is changed; see the
+    module docstring for why matching must not see near-Nyquist content.
+    """
+    half = _MATCH_LOWPASS_HALF_WIDTH
+    n = np.arange(-half, half + 1)
+    kernel = 2.0 * _MATCH_LOWPASS_CUTOFF * np.sinc(2.0 * _MATCH_LOWPASS_CUTOFF * n)
+    kernel *= np.blackman(2 * half + 1)
+    kernel /= kernel.sum()
+    return np.convolve(signal, kernel, mode="same")
 
 
 def _zncc_by_lag(
@@ -382,59 +455,156 @@ def _zncc_by_lag(
     return rho
 
 
-def _parabolic_offset(left: float, center: float, right: float) -> float:
-    """Sub-sample offset of the vertex of the parabola through three points.
+def _refine_lag_zncc(
+    signal: np.ndarray, start: int, length: int, lag_center: int, direction: int
+) -> tuple[float, float]:
+    """Exact continuous-lag ZNCC peak within one lag of ``lag_center``.
 
-    Standard three-point interpolation of a sampled correlation peak;
-    clamped to ``[-0.5, 0.5]`` because a genuine sample-domain maximum can
-    never sit further than half a sample from the true peak.
+    Reconstructs the candidate segment at fractionally shifted positions
+    with the windowed-sinc interpolator and recomputes the full normalized
+    correlation on a 1/16-lag grid over ``[lag_center - 1, lag_center + 1]``;
+    the vertex of a parabola through the best fine-grid triplet gives the
+    final ``(lag, correlation)``. Interpolating the signal rather than the
+    sampled correlation sequence keeps the normalization exact at every
+    fine-grid lag; see the module docstring.
     """
+    template = signal[start : start + length]
+    template = template - template.mean()
+    template_energy = float(template @ template)
+    if template_energy <= 0.0:
+        return float(lag_center), 0.0
+
+    grid = np.linspace(lag_center - 1.0, lag_center + 1.0, 2 * _FINE_STEPS_PER_SAMPLE + 1)
+    sample_offsets = np.arange(length)
+    positions = (start + direction * grid)[:, None] + sample_offsets[None, :]
+    candidates = _bl_values(signal, positions.ravel()).reshape(grid.size, length)
+    sums = candidates.sum(axis=1)
+    sq_sums = (candidates * candidates).sum(axis=1)
+    variances = np.maximum(sq_sums - sums * sums / length, 0.0)
+    covariances = candidates @ template
+
+    denom = np.sqrt(template_energy * variances)
+    rho_fine = np.zeros_like(covariances)
+    np.divide(covariances, denom, out=rho_fine, where=denom > 0.0)
+
+    best = int(np.argmax(rho_fine))
+    if best == 0 or best == rho_fine.size - 1:
+        return float(grid[best]), float(rho_fine[best])
+    step = grid[1] - grid[0]
+    left, center, right = rho_fine[best - 1], rho_fine[best], rho_fine[best + 1]
+    curvature = left - 2.0 * center + right
+    if curvature == 0.0:
+        return float(grid[best]), float(center)
+    offset = min(1.0, max(-1.0, 0.5 * (left - right) / curvature))
+    value = center - 0.25 * (left - right) * offset
+    return float(grid[best] + offset * step), float(value)
+
+
+def _bl_values(samples: np.ndarray, positions: np.ndarray) -> np.ndarray:
+    """Band-limited interpolation of ``samples`` at fractional positions.
+
+    Hann-windowed sinc with half-support ``_INTERP_HALF_WIDTH``: the exact
+    reconstruction kernel for band-limited sampled data, truncated by a
+    smooth window to finite support. At integer positions it returns the
+    samples themselves. Support falling outside the array is treated as
+    zero, matching how the underlying finite signal is modeled.
+    """
+    positions = np.asarray(positions, dtype=np.float64)
+    base = np.floor(positions).astype(np.int64)
+    offsets = np.arange(1 - _INTERP_HALF_WIDTH, _INTERP_HALF_WIDTH + 1)
+    indices = base[:, None] + offsets[None, :]
+    distances = positions[:, None] - indices
+    in_support = np.abs(distances) < _INTERP_HALF_WIDTH
+    taper = np.where(
+        in_support, 0.5 * (1.0 + np.cos(np.pi * distances / _INTERP_HALF_WIDTH)), 0.0
+    )
+    valid = (indices >= 0) & (indices < samples.size)
+    kernel = np.sinc(distances) * taper * valid
+    return (samples[np.clip(indices, 0, samples.size - 1)] * kernel).sum(axis=1)
+
+
+def _refine_extremum_bl(
+    samples: np.ndarray,
+    index: int,
+    lo: float | None = None,
+    hi: float | None = None,
+    *,
+    find_max: bool,
+) -> tuple[float, float]:
+    """Refine a sampled extremum on the band-limited interpolant.
+
+    Evaluates the windowed-sinc interpolant on a 1/16-sample grid over at
+    most one sample either side of ``index`` (further clamped to
+    ``[lo, hi]`` when given), then takes the vertex of a parabola through
+    the best fine-grid triplet. Returns ``(position, value)``. Robust
+    where a direct 3-point parabola on the integer grid is not: peaks
+    whose main lobe spans only a couple of samples (near-Nyquist content).
+    """
+    grid_lo = max(float(index) - 1.0, 0.0, -np.inf if lo is None else lo)
+    grid_hi = min(float(index) + 1.0, float(samples.size - 1), np.inf if hi is None else hi)
+    if grid_hi <= grid_lo:
+        return float(index), float(samples[index])
+    n_steps = max(int(round((grid_hi - grid_lo) * _FINE_STEPS_PER_SAMPLE)), 2)
+    grid = np.linspace(grid_lo, grid_hi, n_steps + 1)
+    values = _bl_values(samples, grid)
+    best = int(np.argmax(values)) if find_max else int(np.argmin(values))
+    if best == 0 or best == values.size - 1:
+        return float(grid[best]), float(values[best])
+    step = grid[1] - grid[0]
+    left, center, right = values[best - 1], values[best], values[best + 1]
     denom = left - 2.0 * center + right
     if denom == 0.0:
-        return 0.0
-    offset = 0.5 * (left - right) / denom
-    return min(0.5, max(-0.5, offset))
-
-
-def _refined_extremum_value(signal: np.ndarray, index: int) -> float:
-    """Extremum value refined by a parabola through the neighbor samples.
-
-    Works for maxima and minima alike. Falls back to the raw sample at the
-    array edges or when the three points are collinear or not a genuine
-    local extremum.
-    """
-    if index <= 0 or index >= signal.size - 1:
-        return float(signal[index])
-    left = float(signal[index - 1])
-    center = float(signal[index])
-    right = float(signal[index + 1])
-    denom = left - 2.0 * center + right
-    if denom == 0.0:
-        return center
-    offset = 0.5 * (left - right) / denom
-    if not -1.0 <= offset <= 1.0:
-        return center
-    return center - 0.25 * (left - right) * offset
+        return float(grid[best]), float(center)
+    offset = min(1.0, max(-1.0, 0.5 * (left - right) / denom))
+    value = center - 0.25 * (left - right) * offset
+    return float(grid[best] + offset * step), float(value)
 
 
 def _cycle_amplitudes(signal: np.ndarray, marks: list[float]) -> np.ndarray:
     """Peak-to-peak amplitude of each cycle, boundary-centered window.
 
     See the module docstring for why the window is centered on the cycle's
-    left boundary and why the extrema are parabolically refined.
+    left boundary, why interior extrema are refined on the band-limited
+    interpolant, and why the continuous-time window endpoints are evaluated
+    exactly rather than clipped to the integer grid.
     """
     amplitudes = np.empty(max(len(marks) - 1, 0), dtype=np.float64)
     for k in range(amplitudes.size):
         span = marks[k + 1] - marks[k]
-        i0 = max(int(round(marks[k] - _AMPLITUDE_HALF_FRACTION * span)), 0)
-        i1 = min(int(round(marks[k] + _AMPLITUDE_HALF_FRACTION * span)), signal.size)
+        left_edge = max(marks[k] - _AMPLITUDE_HALF_FRACTION * span, 0.0)
+        right_edge = min(marks[k] + _AMPLITUDE_HALF_FRACTION * span, float(signal.size - 1))
+        i0 = int(math.ceil(left_edge))
+        i1 = int(math.floor(right_edge))
         if i1 - i0 < 2:
             amplitudes[k] = 0.0
             continue
-        segment = signal[i0:i1]
+        segment = signal[i0 : i1 + 1]
         j_max = i0 + int(np.argmax(segment))
         j_min = i0 + int(np.argmin(segment))
-        amplitudes[k] = _refined_extremum_value(signal, j_max) - _refined_extremum_value(
-            signal, j_min
-        )
+        _, v_max = _refine_extremum_bl(signal, j_max, left_edge, right_edge, find_max=True)
+        _, v_min = _refine_extremum_bl(signal, j_min, left_edge, right_edge, find_max=False)
+        edge_values = _bl_values(signal, np.array([left_edge, right_edge]))
+        amplitudes[k] = max(v_max, *edge_values) - min(v_min, *edge_values)
     return amplitudes
+
+
+def _high_band_energy_fraction(signal: np.ndarray) -> float:
+    """Fraction of spectral energy above half the Nyquist frequency.
+
+    Computed over a Hann-windowed chunk of up to 65536 samples from the
+    middle of the signal, with the DC bin excluded. This is the signal
+    property that drives the residual error of finite-support band-limited
+    refinement, and hence the measurement floor recorded by the
+    perturbation estimators.
+    """
+    n = min(signal.size, 1 << 16)
+    if n < 8:
+        return 0.0
+    start = (signal.size - n) // 2
+    chunk = signal[start : start + n]
+    spectrum = np.abs(np.fft.rfft(chunk * np.hanning(n))) ** 2
+    total = float(spectrum[1:].sum())
+    if total <= 0.0:
+        return 0.0
+    cut = int(math.floor(_HIGH_BAND_START_FRACTION * (spectrum.size - 1)))
+    return float(spectrum[max(cut, 1) :].sum() / total)
