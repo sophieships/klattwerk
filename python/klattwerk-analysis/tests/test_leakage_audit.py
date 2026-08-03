@@ -10,12 +10,16 @@ channel that could smuggle an expected answer in:
    document's profile block, byte for byte.
 2. **Determinism** — identical inputs give identical documents, and the WAV
    path (:func:`analyze_wav`) is exactly the in-memory path on the loaded
-   samples: no state, clock, or filesystem influence.
+   samples even with target-shaped decoy sidecar files planted next to the
+   WAV: no state, clock, or filesystem influence.
 3. **No hidden input channels** — a static AST audit over every module in
-   the package: no environment reads, no file-input calls outside the two
-   modules whose job is I/O, imports confined to an allowlist, and no
-   network/socket/subprocess/pickle anywhere. A vacuity guard requires the
-   scan to visit at least 8 modules so a mis-pathed audit cannot pass empty.
+   the package: no environment reads and no ``os`` import outside the CLI,
+   no file-input calls anywhere except audio.py's single soundfile read of
+   the given path (cli.py reads nothing directly), imports confined to an
+   allowlist, and no network/socket/subprocess/pickle — nor the dynamic
+   import machinery (importlib/pkgutil) that could evade this very scan.
+   A vacuity guard requires the scan to visit at least 8 modules so a
+   mis-pathed audit cannot pass empty.
 4. **Search-range honesty** — widening the F0 search range does not steer
    the estimate; the profile tunes *search*, never results.
 5. **No target-shaped parameters** — the public entry points expose no
@@ -49,11 +53,16 @@ _MIN_MODULES_SCANNED = 8
 #: Third-party import roots the analyzer may use, plus its own package name.
 _ALLOWED_IMPORT_ROOTS = frozenset({"numpy", "scipy", "soundfile", "typer", "klattwerk_analysis"})
 
-#: Modules whose job is audio/document I/O; only they may touch files.
+#: Modules with dedicated call-site-level file-I/O audits below; they are
+#: exempt from the generic file-input scan only because their own stricter
+#: tests pin exactly what they may read.
 _IO_EXEMPT_MODULES = frozenset({"audio.py", "cli.py"})
 
 #: Import roots that are forbidden everywhere, stdlib or not: network,
-#: process spawning, and serialized-object loading are all side channels.
+#: process spawning, serialized-object loading, and *dynamic import
+#: machinery* are all side channels. importlib/pkgutil matter because a
+#: call-time ``importlib.import_module`` would evade both the static import
+#: scan and any import-time check.
 _FORBIDDEN_IMPORT_ROOTS = frozenset(
     {
         "socket",
@@ -70,8 +79,16 @@ _FORBIDDEN_IMPORT_ROOTS = frozenset(
         "subprocess",
         "pickle",
         "shelve",
+        "importlib",
+        "pkgutil",
     }
 )
+
+#: The only module that could ever justify ``import os`` (CLI plumbing).
+#: Banning the import everywhere else turns the spelling-sensitive
+#: ``os.environ`` pattern match into a simple import ban; the pattern check
+#: below stays as defense in depth.
+_OS_ALLOWED_MODULES = frozenset({"cli.py"})
 
 #: Attribute names whose call reads data from a file-like source.
 _FILE_READ_ATTRIBUTES = frozenset(
@@ -152,10 +169,23 @@ def test_analyze_is_deterministic_on_identical_arrays() -> None:
 
 
 def test_wav_path_equals_in_memory_path(tmp_path: Path) -> None:
-    """analyze_wav is exactly analyze() over the decoded samples."""
+    """analyze_wav is exactly analyze() over the decoded samples — even with
+    target-shaped decoy metadata sitting next to the WAV. A read-if-exists
+    side channel (manifest, sidecar JSON) now has something plausible to
+    find, and it must change nothing."""
     x = _probe_signal()
     wav_path = tmp_path / "probe.wav"
     sf.write(str(wav_path), x, 44100, subtype="DOUBLE")
+
+    decoy_targets = {
+        "f0_hz": 220.0,
+        "jitter_pct": 2.0,
+        "shimmer_pct": 6.0,
+        "hnr_db": 12.0,
+        "formant_frequencies_hz": [640.0, 1190.0, 2390.0],
+    }
+    for sidecar in ("probe.wav.manifest.json", "probe.json"):
+        (tmp_path / sidecar).write_text(json.dumps(decoy_targets), encoding="utf-8")
 
     loaded = load_wav(wav_path)
     assert loaded.sample_rate_hz == 44100
@@ -226,21 +256,80 @@ def test_no_module_reads_the_environment() -> None:
     assert not offenders, "environment reads found:\n" + "\n".join(offenders)
 
 
+def _soundfile_aliases(tree: ast.Module) -> set[str]:
+    """Local names the ``soundfile`` module is bound to in ``tree``."""
+    aliases: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            aliases.update(
+                alias.asname or alias.name
+                for alias in node.names
+                if alias.name == "soundfile"
+            )
+    return aliases
+
+
+def _file_read_calls(
+    tree: ast.Module, soundfile_names: set[str]
+) -> tuple[list[str], list[str]]:
+    """Split a module's file-reading call sites into (generic, soundfile).
+
+    Generic reads are ``open(...)`` and any attribute call from
+    :data:`_FILE_READ_ATTRIBUTES` (``read_text``, ``np.load``, ``json.load``,
+    ...); soundfile reads are ``<alias>.read(...)`` on a soundfile alias.
+    """
+    generic: list[str] = []
+    soundfile_reads: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name) and func.id == "open":
+            generic.append(f"line {node.lineno}: open(...)")
+        elif isinstance(func, ast.Attribute):
+            if (
+                func.attr == "read"
+                and isinstance(func.value, ast.Name)
+                and func.value.id in soundfile_names
+            ):
+                soundfile_reads.append(f"line {node.lineno}: {func.value.id}.read(...)")
+            elif func.attr in _FILE_READ_ATTRIBUTES or func.attr == "read":
+                generic.append(f"line {node.lineno}: .{func.attr}(...)")
+    return generic, soundfile_reads
+
+
 def test_no_file_input_outside_io_modules() -> None:
-    """Only audio.py and cli.py may read files (their soundfile duty)."""
+    """No module outside audio.py/cli.py may read files at all."""
     offenders: list[str] = []
     for module, tree in _module_trees().items():
         if module in _IO_EXEMPT_MODULES:
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            if isinstance(func, ast.Name) and func.id == "open":
-                offenders.append(f"{module}:{node.lineno} open(...)")
-            elif isinstance(func, ast.Attribute) and func.attr in _FILE_READ_ATTRIBUTES:
-                offenders.append(f"{module}:{node.lineno} .{func.attr}(...)")
+            continue  # audited call-site-by-call-site in the two tests below
+        generic, soundfile_reads = _file_read_calls(tree, _soundfile_aliases(tree))
+        offenders.extend(f"{module} {entry}" for entry in generic + soundfile_reads)
     assert not offenders, "file-input calls outside audio.py/cli.py:\n" + "\n".join(offenders)
+
+
+def test_audio_module_reads_exactly_one_wav_via_soundfile() -> None:
+    """audio.py's file input is exactly one soundfile read of the given path."""
+    tree = _module_trees()["audio.py"]
+    aliases = _soundfile_aliases(tree)
+    assert aliases, "audio.py no longer imports soundfile; this audit needs updating"
+    generic, soundfile_reads = _file_read_calls(tree, aliases)
+    assert not generic, "audio.py performs non-soundfile file reads:\n" + "\n".join(generic)
+    print(f"audio.py soundfile read call sites: {soundfile_reads}")
+    assert len(soundfile_reads) == 1, (
+        f"audio.py must contain exactly one soundfile read, found {len(soundfile_reads)}: "
+        + ", ".join(soundfile_reads)
+    )
+
+
+def test_cli_reads_no_files_directly() -> None:
+    """cli.py may only reach audio through the audio module; its own file
+    system traffic is limited to writing the output document."""
+    tree = _module_trees()["cli.py"]
+    generic, soundfile_reads = _file_read_calls(tree, _soundfile_aliases(tree))
+    offenders = generic + soundfile_reads
+    assert not offenders, "cli.py reads files directly:\n" + "\n".join(offenders)
 
 
 def test_imports_confined_to_allowlist() -> None:
@@ -257,13 +346,26 @@ def test_imports_confined_to_allowlist() -> None:
     assert not offenders, "imports outside the allowlist:\n" + "\n".join(offenders)
 
 
-def test_no_network_subprocess_or_pickle_imports() -> None:
+def test_no_network_subprocess_pickle_or_dynamic_import_machinery() -> None:
     offenders: list[str] = []
     for module, tree in _module_trees().items():
         for root, _level, lineno in _imports(tree):
             if root in _FORBIDDEN_IMPORT_ROOTS:
                 offenders.append(f"{module}:{lineno} imports {root!r}")
     assert not offenders, "forbidden side-channel imports:\n" + "\n".join(offenders)
+
+
+def test_no_os_import_outside_cli() -> None:
+    """No analyzer module needs ``os``; ban the import rather than chase
+    every spelling of an environment or path read through it."""
+    offenders: list[str] = []
+    for module, tree in _module_trees().items():
+        if module in _OS_ALLOWED_MODULES:
+            continue
+        for root, _level, lineno in _imports(tree):
+            if root == "os":
+                offenders.append(f"{module}:{lineno} imports 'os'")
+    assert not offenders, "os imported outside the CLI:\n" + "\n".join(offenders)
 
 
 def test_soundfile_confined_to_io_modules() -> None:
