@@ -1273,7 +1273,8 @@ Beyond the reproducibility fields of charter §3.6, the render manifest MUST rep
 **Model identity and resolved configuration**
 - `model_version`, `schema_version`, resolved trajectory knots;
 - `fs`, `M`, decimator `L`, `G`, and coefficient SHA-256;
-- block length (16) and which path (block or per-sample reference) produced the output;
+- block length (8, ADR-006 Amendment 1) and which path (block or per-sample reference)
+  produced the output;
 - PRNG algorithm identifier, domain string, per-stream initial states, and the number of
   values consumed from each stream.
 

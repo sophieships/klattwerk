@@ -88,8 +88,8 @@
           "description": "Emitted sample count: round(duration_s × sample_rate_hz), half to even (model-v1 §3.2)."
         },
         "block_length_samples": {
-          "const": 16,
-          "description": "Coefficient-update block length in base-rate samples (ADR-006)."
+          "const": 8,
+          "description": "Coefficient-update block length in base-rate samples (ADR-006 Amendment 1: midpoint evaluation, 8-sample blocks)."
         },
         "evaluation_path": {
           "enum": [
