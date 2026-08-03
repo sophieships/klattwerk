@@ -1,0 +1,16 @@
+# fixture: probe-noise-v-a-48k
+# exercises: the V-A cascade under a long stationary broadband excitation - what a
+#   bandwidth estimator wants: many independent looks at the same poles instead of one
+#   transient. The noise comes from the reserved `probe` stream (deterministic per seed,
+#   unit theoretical variance under the frozen section 10.3 mapping, realized variance
+#   deliberately uncorrected), so the fixture is bit-reproducible without touching any
+#   stream a voice render depends on (model-v1 section 10.2).
+probe: noise
+sample_rate_hz: 48000
+n_samples: 8192
+user_seed: 3141592653
+tract:
+  formants_hz: [700.0, 1100.0, 2500.0, 3500.0, 4500.0]
+  bandwidths_hz: [80.0, 90.0, 120.0, 180.0, 250.0]
+golden:
+  response_sha256: 1afe550e14c610ca2829226858d101847634f6a42a621e5aeb118c936e196364

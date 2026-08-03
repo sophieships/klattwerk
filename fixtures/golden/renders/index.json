@@ -1,0 +1,36 @@
+{
+  "artifact": "cascade-klatt-v1 golden render hashes",
+  "policy": "ADR-007: hashes and manifests are committed; WAV files are regenerated from the fixture specifications and are never committed. Exact hashes are a reference-platform claim (specs/reference-platform-v1.md); other platforms owe metric-level equivalence.",
+  "evaluation_path": "block",
+  "hash_definitions": {
+    "spec_sha256": "SHA-256 of the canonical UTF-8 serialization (klattwerk.spec.canonical rules).",
+    "waveform_sha256": "SHA-256 of the float64 waveform samples as raw little-endian bytes, before any export conversion.",
+    "wav_sha256": "SHA-256 of the complete float32 WAV byte stream (klattwerk.model.wav encoder)."
+  },
+  "entries": {
+    "v-close23-tilt-12db-44k1": {
+      "spec_sha256": "ed58b9612a8a15b84bf5674608fb0f1eead4cd40027462410e8794b23acc2b56",
+      "sample_rate_hz": 44100,
+      "oversample_factor": 8,
+      "n_samples": 66150,
+      "waveform_sha256": "265368f10638723e270b8c38a855be326e1e6a7f5aa64431968b9ca3e1bba0f1",
+      "wav_sha256": "2204512279ee686a8e9f4e432df102aaa126e28f40e58a53a02a68275053bd9b"
+    },
+    "v-u-breathy-aspiration-48k": {
+      "spec_sha256": "2eb7d19944ab0b89066ab7c2fb181036f68a43fd8f5fbb59630b49c27608c922",
+      "sample_rate_hz": 48000,
+      "oversample_factor": 8,
+      "n_samples": 72000,
+      "waveform_sha256": "cf9fd4ae3de9b3619eabe7eb8842b133b0a44fecd774c10a8332770c62c067e0",
+      "wav_sha256": "214c6fd8af62c8dda198166db96ecb7cb483081df8049ca34a50b927fea85076"
+    },
+    "v-i-perturbations-safe-48k": {
+      "spec_sha256": "59ddb10c5766ca1adb28ba567339fd88f26dcff948d579cf0f17c0c415b4afa2",
+      "sample_rate_hz": 48000,
+      "oversample_factor": 8,
+      "n_samples": 144000,
+      "waveform_sha256": "095ebbc3d46e58444c9fb435ff1499bb9143073b2b8cdcde5b1f2e9be45c754e",
+      "wav_sha256": "18f2aa1578e90069d57afdff098b9beaeeb56bece8039523035121e165aff218"
+    }
+  }
+}

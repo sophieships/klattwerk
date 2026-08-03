@@ -532,7 +532,7 @@ def manifest_example() -> dict[str, Any]:
             "seed": 7819304821,
             "headroom_policy": "error",
             "n_output_samples": 48000,
-            "block_length_samples": 16,
+            "block_length_samples": 8,
             "evaluation_path": "block",
         },
         "renderer": {"version": "0.1.0", "git_commit": "50fcd4d" + "0" * 33},
