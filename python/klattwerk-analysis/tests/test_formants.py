@@ -165,6 +165,56 @@ class TestOrderingAndSlots:
         assert result.frequencies[4].status == "inconclusive"
 
 
+class TestSignalEvidence:
+    """No confident formants without spectral evidence in the audio.
+
+    Spare Burg poles modeling a numerical floor are perfectly stable across
+    frames, so track stability alone must never earn an "ok": these inputs
+    contain no formants (or fewer than requested), and every confident slot
+    they produce would be an estimator artifact reported as a measurement.
+    """
+
+    def test_pure_tone_yields_no_phantom_formants(self) -> None:
+        t = np.arange(FS) / FS
+        x = 0.3 * np.sin(2.0 * np.pi * 200.0 * t)
+        for f0 in (None, 200.0):
+            result = estimate_formants(x, FS, f0_hz=f0)
+            assert result.status == "inconclusive", f"f0={f0}: {result.status}"
+            for k, estimate in enumerate(result.frequencies):
+                if estimate.status == "ok":
+                    # Only the tone itself may be mistaken for a resonance;
+                    # anything away from 200 Hz is a phantom.
+                    assert estimate.value <= 300.0, (
+                        f"f0={f0}: phantom formant {estimate.value:.0f} Hz ok in slot {k + 1}"
+                    )
+
+    def test_dc_plus_tiny_noise_yields_no_ok_slots(self) -> None:
+        rng = np.random.default_rng(99)
+        x = 1.0 + 1e-6 * rng.standard_normal(FS)
+        result = estimate_formants(x, FS)
+        assert result.status == "inconclusive"
+        for estimate in (*result.frequencies, *result.bandwidths):
+            assert estimate.status != "ok", f"floor artifact reported ok: {estimate}"
+
+    def test_two_close_resonators_low_slot_profile_no_phantom(self) -> None:
+        """n_formants=2 with two close resonators must not invent a high F2.
+
+        With only two slots and candidates to spare, the tracker always
+        fills both slots; the evidence gate must catch a slot that settles
+        on a reference-hugging pole with no spectral peak under it.
+        """
+        x = _resonator_cascade(
+            _white_noise(FS, 1.0, seed=606), FS, ((500.0, 60.0), (620.0, 70.0))
+        )
+        result = estimate_formants(x, FS, n_formants=2, ceiling_hz=2500.0)
+        for k, estimate in enumerate(result.frequencies):
+            if estimate.status == "ok":
+                assert 400.0 <= estimate.value <= 700.0, (
+                    f"slot {k + 1}: ok at {estimate.value:.0f} Hz, but the signal has "
+                    "resonators only at 500/620 Hz"
+                )
+
+
 class TestHardSignalsAndArguments:
     def test_silence_is_inconclusive(self) -> None:
         result = estimate_formants(np.zeros(FS), FS)

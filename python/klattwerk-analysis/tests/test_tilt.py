@@ -100,6 +100,41 @@ class TestTiltRecovery:
         assert result.details["spectrum"] == "welch"
 
 
+class TestHonestyGates:
+    """Saturated or unsupported fits must never be reported "ok"."""
+
+    def test_pure_tone_tilt_not_ok(self) -> None:
+        """A pure tone has no source spectrum in the fit band; any tilt
+        number would be a numerical-floor artifact (and was observed to be
+        dtype-dependent before these gates existed)."""
+        t = np.arange(FS) / FS
+        x = 0.3 * np.sin(2.0 * np.pi * 200.0 * t)
+        for f0 in (None, 200.0):
+            result = residual_tilt_db_at_3khz(x, FS, f0_hz=f0)
+            assert result.status != "ok", f"f0={f0}: value={result.value} {result.details}"
+            print(f"pure tone f0={f0}: {result.details.get('reason', '')}")
+
+    def test_band_limited_voiced_tilt_inconclusive_with_bounds(self) -> None:
+        """Voiced content band-limited below 3 kHz cannot support an
+        attenuation-at-3-kHz claim; the result must be inconclusive and the
+        fc search bounds must be on record so saturation is recognizable."""
+        x = _voiced_signal()
+        spectrum = np.fft.rfft(x)
+        freqs = np.fft.rfftfreq(x.size, 1.0 / FS)
+        spectrum[freqs > 2800.0] = 0.0
+        limited = np.fft.irfft(spectrum, x.size)
+        result = residual_tilt_db_at_3khz(limited, FS, f0_hz=F0)
+        assert result.status == "inconclusive", f"{result.value} {result.details}"
+        assert "fc_search_low_hz" in result.details
+        assert "fc_search_high_hz" in result.details
+        print(f"band-limited voiced: {result.details['reason']}")
+
+    def test_ok_results_record_search_bounds(self) -> None:
+        result = residual_tilt_db_at_3khz(_voiced_signal(), FS, f0_hz=F0)
+        assert result.status == "ok"
+        assert result.details["fc_search_low_hz"] < result.details["fc_search_high_hz"]
+
+
 class TestHardSignalsAndArguments:
     def test_silence_is_inconclusive(self) -> None:
         result = residual_tilt_db_at_3khz(np.zeros(FS), FS)

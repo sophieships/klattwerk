@@ -120,6 +120,46 @@ _MIN_SEGMENT_S = 0.15
 #: lag range for the signal to count as voiced.
 _MIN_PERIODICITY = 0.25
 
+# --- Honesty gates (envelope support, fit quality, saturation) --------------
+
+#: An envelope point only counts as evidence if it stands above the local
+#: leakage/noise floor by this margin. For the harmonic path the floor is
+#: the inter-harmonic median next to each harmonic; for the Welch path it
+#: is the median level just above the fit band (where a band-limited signal
+#: has only floor). Points at the floor measure the floor, not the source.
+_FLOOR_MARGIN_HARMONICS_DB = 10.0
+_FLOOR_MARGIN_WELCH_DB = 6.0
+
+#: Floor-estimation region for the Welch path (above the fit band, below
+#: the resampler rolloff).
+_WELCH_FLOOR_LOW_HZ = 4600.0
+_WELCH_FLOOR_HIGH_FRACTION = 0.96  # of Nyquist
+
+#: Supported envelope points must reach at least this frequency: the value
+#: reported is attenuation AT 3 kHz, and a fit whose supported band ends
+#: below ~3.5 kHz would extrapolate the reference point from one side.
+_MIN_COVERAGE_HZ = 3500.0
+
+#: Fits worse than this RMS mean the one-pole family does not describe the
+#: envelope; the number would be a fit artifact. The Welch path is allowed
+#: more residual because its band-averaged levels retain formant-peak
+#: structure that the point-wise pole correction cannot fully match — a
+#: known cost of not having F0, not a sign of a wrong tilt.
+_MAX_FIT_RMS_DB = {"harmonics": 6.0, "welch": 15.0}
+
+#: The fit band must carry a non-negligible share of the signal's spectral
+#: power. A voiced source per the contract (F0 50-500 Hz, harmonics through
+#: the band, tilt at most ~40 dB at 3 kHz) keeps far more than this
+#: fraction of its power in 300-4500 Hz; a pure tone below the band leaves
+#: only window leakage there (measured share ~1e-8), and fitting leakage
+#: yields a dtype-dependent artifact.
+_MIN_BAND_POWER_SHARE = 1e-5
+
+#: A fitted cutoff within this many decades of either search bound is
+#: saturated: the true optimum lies at or beyond the bound, so the reported
+#: attenuation would be the cap, not a measurement.
+_BOUND_GUARD_DECADES = 0.05
+
 
 def _autocorrelation_peak(segment: np.ndarray, sample_rate_hz: float) -> float:
     """Peak of the normalized autocorrelation over 50-500 Hz lags."""
@@ -138,19 +178,34 @@ def _autocorrelation_peak(segment: np.ndarray, sample_rate_hz: float) -> float:
 
 def _harmonic_levels(
     x: np.ndarray, sample_rate_hz: float, f0_hz: float
-) -> tuple[np.ndarray, np.ndarray]:
-    """Envelope samples at harmonics of ``f0_hz`` within the fit band.
+) -> tuple[np.ndarray, np.ndarray, int]:
+    """Floor-gated envelope samples at harmonics of ``f0_hz`` in the fit band.
 
     Uses a single Hann-windowed FFT over the whole segment; each harmonic's
     amplitude is the magnitude maximum within +/- 0.35 * f0 of the nominal
     harmonic frequency (tolerating small F0 error), and the abscissa is the
-    frequency of that maximum bin.
+    frequency of that maximum bin. A harmonic is kept only if it exceeds the
+    adjacent inter-harmonic floor (median level around the midpoints at
+    +/- 0.5 * f0) by ``_FLOOR_MARGIN_HARMONICS_DB`` — otherwise it measures
+    window leakage or the noise floor, not the source.
+
+    Returns ``(freqs, levels_db, n_dropped_at_floor)``.
     """
     window = np.hanning(x.size)
     spectrum = np.abs(np.fft.rfft(x * window))
     freqs = np.fft.rfftfreq(x.size, 1.0 / sample_rate_hz)
+
+    def _band_stat(center: float, half: float, reduce_max: bool) -> float | None:
+        lo = int(np.searchsorted(freqs, center - half))
+        hi = int(np.searchsorted(freqs, center + half))
+        if hi <= lo:
+            return None
+        values = spectrum[lo:hi]
+        return float(np.max(values)) if reduce_max else float(np.median(values))
+
     points_f: list[float] = []
     points_db: list[float] = []
+    n_dropped = 0
     for k in range(1, int(_FIT_HIGH_HZ / f0_hz) + 1):
         target = k * f0_hz
         if not _FIT_LOW_HZ <= target <= _FIT_HIGH_HZ:
@@ -162,33 +217,71 @@ def _harmonic_levels(
         index = lo + int(np.argmax(spectrum[lo:hi]))
         amplitude = float(spectrum[index])
         if amplitude <= 0.0:
+            n_dropped += 1
             continue
+        floors = [
+            f
+            for f in (
+                _band_stat(target - 0.5 * f0_hz, 0.15 * f0_hz, reduce_max=False),
+                _band_stat(target + 0.5 * f0_hz, 0.15 * f0_hz, reduce_max=False),
+            )
+            if f is not None and f > 0.0
+        ]
+        if floors:
+            floor_db = 20.0 * math.log10(max(floors))
+            if 20.0 * math.log10(amplitude) < floor_db + _FLOOR_MARGIN_HARMONICS_DB:
+                n_dropped += 1
+                continue
         points_f.append(float(freqs[index]))
         points_db.append(20.0 * math.log10(amplitude))
-    return np.array(points_f), np.array(points_db)
+    return np.array(points_f), np.array(points_db), n_dropped
 
 
-def _welch_levels(x: np.ndarray, sample_rate_hz: float) -> tuple[np.ndarray, np.ndarray]:
-    """Envelope samples from a smoothed periodogram (no F0 available).
+def _welch_levels(
+    x: np.ndarray, sample_rate_hz: float
+) -> tuple[np.ndarray, np.ndarray, int]:
+    """Floor-gated envelope samples from a smoothed periodogram (no F0).
 
     Welch PSD, then band-averaged levels at 25 log-spaced centers across the
-    fit band (each band spans +/- 1/12 octave).
+    fit band (each band spans +/- 1/12 octave). The floor is estimated as
+    the median level in the region above the fit band (where a band-limited
+    or line signal has only floor); points not exceeding it by
+    ``_FLOOR_MARGIN_WELCH_DB`` are dropped. If the floor region does not
+    exist at this rate, no gating is applied.
+
+    Returns ``(freqs, levels_db, n_dropped_at_floor)``.
     """
     nperseg = min(4096, max(256, x.size // 4))
     freqs, psd = sps.welch(x, fs=sample_rate_hz, nperseg=nperseg)
+
+    floor_db: float | None = None
+    floor_mask = (freqs >= _WELCH_FLOOR_LOW_HZ) & (
+        freqs <= _WELCH_FLOOR_HIGH_FRACTION * sample_rate_hz / 2.0
+    )
+    if np.any(floor_mask):
+        floor_power = float(np.median(psd[floor_mask]))
+        if floor_power > 0.0:
+            floor_db = 10.0 * math.log10(floor_power)
+
     centers = np.geomspace(_FIT_LOW_HZ, _FIT_HIGH_HZ, 25)
     points_f: list[float] = []
     points_db: list[float] = []
+    n_dropped = 0
     for center in centers:
         mask = (freqs >= center * 2 ** (-1 / 12)) & (freqs <= center * 2 ** (1 / 12))
         if not np.any(mask):
             continue
         power = float(np.mean(psd[mask]))
         if power <= 0.0:
+            n_dropped += 1
+            continue
+        level_db = 10.0 * math.log10(power)
+        if floor_db is not None and level_db < floor_db + _FLOOR_MARGIN_WELCH_DB:
+            n_dropped += 1
             continue
         points_f.append(float(center))
-        points_db.append(10.0 * math.log10(power))
-    return np.array(points_f), np.array(points_db)
+        points_db.append(level_db)
+    return np.array(points_f), np.array(points_db), n_dropped
 
 
 def _formant_envelope_correction(
@@ -339,19 +432,48 @@ def residual_tilt_db_at_3khz(
                 periodicity=round(periodicity, 4),
             )
 
-    # Envelope of the ORIGINAL signal (pre-emphasis never touches it).
-    if f0_hz is not None:
-        freqs, levels_db = _harmonic_levels(work, fs2, f0_hz)
-        spectrum_method = "harmonics"
-    else:
-        freqs, levels_db = _welch_levels(work, fs2)
-        spectrum_method = "welch"
-    if freqs.size < 6:
+    fc_bounds_details: dict[str, float] = {
+        "fc_search_low_hz": round(10.0 ** _LOG_FC_BOUNDS[0], 3),
+        "fc_search_high_hz": round(10.0 ** _LOG_FC_BOUNDS[1], 3),
+    }
+
+    # The fit band must actually contain signal, not just window leakage
+    # from strong content below it (see _MIN_BAND_POWER_SHARE).
+    power_spectrum = np.square(np.abs(np.fft.rfft(work)))
+    power_freqs = np.fft.rfftfreq(work.size, 1.0 / fs2)
+    total_mask = (power_freqs >= 50.0) & (power_freqs <= 0.98 * fs2 / 2.0)
+    band_mask = (power_freqs >= _FIT_LOW_HZ) & (power_freqs <= _FIT_HIGH_HZ)
+    total_power = float(np.sum(power_spectrum[total_mask]))
+    band_share = float(np.sum(power_spectrum[band_mask])) / total_power if total_power else 0.0
+    if band_share < _MIN_BAND_POWER_SHARE:
         return inconclusive(
             "db",
             _METHOD,
-            "too few spectral envelope points in the fit band",
+            f"fit band {_FIT_LOW_HZ:.0f}-{_FIT_HIGH_HZ:.0f} Hz carries a negligible share "
+            "of signal power; any envelope there is leakage or noise floor",
+            band_power_share=band_share,
+            **fc_bounds_details,
+        )
+
+    # Envelope of the ORIGINAL signal (pre-emphasis never touches it).
+    if f0_hz is not None:
+        freqs, levels_db, n_dropped_floor = _harmonic_levels(work, fs2, f0_hz)
+        spectrum_method = "harmonics"
+    else:
+        freqs, levels_db, n_dropped_floor = _welch_levels(work, fs2)
+        spectrum_method = "welch"
+    max_supported_hz = float(freqs.max()) if freqs.size else 0.0
+    if freqs.size < 6 or max_supported_hz < _MIN_COVERAGE_HZ:
+        return inconclusive(
+            "db",
+            _METHOD,
+            "envelope support insufficient: too few points above the noise floor, "
+            f"or supported band ends below {_MIN_COVERAGE_HZ:.0f} Hz",
             n_points=int(freqs.size),
+            n_points_dropped_at_floor=n_dropped_floor,
+            max_supported_hz=round(max_supported_hz, 2),
+            spectrum=spectrum_method,
+            **fc_bounds_details,
         )
 
     # Whiten formant structure only; slope/tilt poles stay (module note).
@@ -363,6 +485,39 @@ def residual_tilt_db_at_3khz(
     whitened_db = levels_db - correction
 
     fc, attenuation, fit_rms = _fit_tilt_model(freqs, whitened_db)
+
+    # A cutoff at (or hugging) a search bound is not a measurement: the
+    # optimizer ran out of range, and the reported attenuation would be the
+    # cap. Likewise a fit the model family cannot describe.
+    log_fc = math.log10(fc)
+    if (
+        log_fc <= _LOG_FC_BOUNDS[0] + _BOUND_GUARD_DECADES
+        or log_fc >= _LOG_FC_BOUNDS[1] - _BOUND_GUARD_DECADES
+    ):
+        return inconclusive(
+            "db",
+            _METHOD,
+            "fitted cutoff saturated at a search bound; attenuation would be the cap",
+            fc_hz=round(fc, 3),
+            saturated_attenuation_db=round(attenuation, 2),
+            fit_rms_db=round(fit_rms, 4),
+            n_points=int(freqs.size),
+            spectrum=spectrum_method,
+            **fc_bounds_details,
+        )
+    max_fit_rms = _MAX_FIT_RMS_DB[spectrum_method]
+    if fit_rms > max_fit_rms:
+        return inconclusive(
+            "db",
+            _METHOD,
+            f"fit residual {fit_rms:.2f} dB exceeds {max_fit_rms:.0f} dB: the one-pole "
+            "family does not describe this envelope",
+            fc_hz=round(fc, 3),
+            fit_rms_db=round(fit_rms, 4),
+            n_points=int(freqs.size),
+            spectrum=spectrum_method,
+            **fc_bounds_details,
+        )
 
     # Confidence: capped at 0.85 because the absolute value is a proxy (the
     # source's own rolloff is a near-constant additive bias); within the cap
@@ -379,10 +534,12 @@ def residual_tilt_db_at_3khz(
             "fc_hz": round(fc, 3),
             "fit_rms_db": round(fit_rms, 4),
             "n_points": int(freqs.size),
+            "n_points_dropped_at_floor": n_dropped_floor,
             "fit_band_low_hz": _FIT_LOW_HZ,
             "fit_band_high_hz": _FIT_HIGH_HZ,
             "spectrum": spectrum_method,
             "formant_pairs_removed_effective": round(removed_weight, 3),
+            **fc_bounds_details,
             "claim": (
                 "absolute value is a proxy; monotone in true extra tilt, "
                 "approximately linear in tilt differences, compressive above ~25 dB"

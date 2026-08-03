@@ -28,7 +28,7 @@ bandwidth estimates therefore carry reduced confidence.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import combinations
 
@@ -112,6 +112,61 @@ _BANDWIDTH_PENALTY_SCALE_HZ = 250.0
 
 #: Minimum combined confidence for a slot to be reported "ok".
 _MIN_SLOT_CONFIDENCE = 0.4
+
+# --- Signal-evidence (spectral prominence) gate -----------------------------
+# Track support and stability measure the *estimator's* consistency, not the
+# signal's: spare Burg poles modeling a numerical floor are perfectly stable
+# across frames, so a stable track is necessary but not sufficient evidence.
+# Every "ok" slot must additionally show a prominent peak in the smoothed
+# spectral envelope of the analyzed audio at the track's median frequency: a
+# resonance, by the signal contract, is a pole pair, and a pole pair that
+# leaves no local spectral maximum above its surroundings is not observable
+# evidence — reporting it "ok" would be trusting the model over the data.
+
+#: Half-width of the band in which the peak level is measured (stretched to
+#: 0.75 * F0 when F0 is known so a harmonic always falls inside).
+_EVIDENCE_PEAK_HALF_HZ = 150.0
+
+#: How far to each side the flanking valleys are searched (stretched to
+#: 2.5 * F0 when F0 is known so valleys always contain harmonics).
+_EVIDENCE_SEARCH_HZ = 700.0
+
+#: Required prominence: peak level minus the HIGHER of the two flanking
+#: valley minima. Using the higher valley means a candidate on a monotone
+#: spectral slope (one side above, one below) earns no prominence.
+_EVIDENCE_MARGIN_DB = 6.0
+
+#: Weaker prominence arm: broad but genuine resonances (bandwidths past
+#: ~150 Hz, legal under the contract) leave shallow inter-formant dips, so
+#: a peak that clears only this margin still passes IF both flanking
+#: valleys dip at least ``_EVIDENCE_DIP_DB`` below it — a monotone slope or
+#: one-sided shoulder never satisfies the two-sided dip condition.
+_EVIDENCE_WEAK_MARGIN_DB = 3.5
+_EVIDENCE_DIP_DB = 3.0
+
+#: A peak more than this far below the evidence curve's global maximum is
+#: in numerical-floor/window-leakage territory: measured phantom levels on
+#: constructed formant-free inputs sit 160+ dB down, while the weakest
+#: genuine near-ceiling formant of a five-resonator cascade measures about
+#: 48 dB down. No voice-like pattern in the contract puts a real resonance
+#: 70 dB below the spectral maximum of the pre-emphasized signal.
+_EVIDENCE_DYNAMIC_RANGE_DB = 70.0
+
+#: Tracks within this distance of the analysis ceiling are treated with
+#: extra suspicion (band-edge artifacts of pre-emphasis, resampling, and
+#: spare poles concentrate there) and must clear a higher margin.
+_EVIDENCE_CEILING_GUARD_HZ = 300.0
+_EVIDENCE_CEILING_MARGIN_DB = 10.0
+
+#: Half-width of the moving-average smoothing applied to the Welch PSD when
+#: no F0 is available. Deliberately light: heavier smoothing would merge
+#: closely spaced formants. Without F0, harmonic combs make the gate more
+#: permissive (deeper inter-harmonic valleys), never stricter, so it cannot
+#: demote a true formant on that account.
+_EVIDENCE_SMOOTH_HZ = 50.0
+
+#: Cap on the segment length used for the evidence spectrum.
+_EVIDENCE_MAX_SEGMENT_S = 2.0
 
 
 @dataclass(frozen=True)
@@ -372,6 +427,104 @@ def _viterbi_tracks(
     return tracks
 
 
+def _evidence_spectrum(
+    emphasized: np.ndarray, sample_rate_hz: float, f0_hz: float | None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Smoothed dB spectral envelope of the analyzed audio.
+
+    This is the signal-evidence curve for the prominence gate. With a known
+    F0 the envelope is sampled at harmonic peaks (comb-proof: valleys are
+    read off the harmonic grid, not the empty space between lines); without
+    F0 a lightly smoothed Welch PSD is used.
+    """
+    segment = emphasized
+    max_len = int(_EVIDENCE_MAX_SEGMENT_S * sample_rate_hz)
+    if segment.size > max_len:
+        start = (segment.size - max_len) // 2
+        segment = segment[start : start + max_len]
+
+    if f0_hz is not None:
+        window = np.hanning(segment.size)
+        spectrum = np.abs(np.fft.rfft(segment * window))
+        freqs = np.fft.rfftfreq(segment.size, 1.0 / sample_rate_hz)
+        points_f: list[float] = []
+        points_db: list[float] = []
+        k = 1
+        while k * f0_hz < 0.995 * sample_rate_hz / 2.0:
+            target = k * f0_hz
+            lo = int(np.searchsorted(freqs, target - 0.35 * f0_hz))
+            hi = int(np.searchsorted(freqs, target + 0.35 * f0_hz))
+            if hi > lo:
+                index = lo + int(np.argmax(spectrum[lo:hi]))
+                amplitude = float(spectrum[index])
+                if amplitude > 0.0:
+                    points_f.append(float(freqs[index]))
+                    points_db.append(20.0 * math.log10(amplitude))
+            k += 1
+        return np.array(points_f), np.array(points_db)
+
+    freqs, psd = sps.welch(segment, fs=sample_rate_hz, nperseg=min(2048, segment.size))
+    if freqs.size >= 3:
+        bin_hz = float(freqs[1] - freqs[0])
+        half_bins = max(1, int(round(_EVIDENCE_SMOOTH_HZ / bin_hz)))
+        kernel = np.ones(2 * half_bins + 1) / (2 * half_bins + 1)
+        psd = np.convolve(psd, kernel, mode="same")
+    return freqs, 10.0 * np.log10(np.maximum(psd, 1e-300))
+
+
+def _slot_evidence(
+    evidence_freqs: np.ndarray,
+    evidence_db: np.ndarray,
+    slot_hz: float,
+    f0_hz: float | None,
+    sample_rate_hz: float,
+) -> tuple[float, float, bool] | None:
+    """Spectral evidence for a candidate frequency.
+
+    Measures the peak level within a band around ``slot_hz`` against the
+    flanking valley minima and the evidence curve's global maximum.
+
+    Returns
+    -------
+    tuple of (float, float, bool) or None
+        ``(depth_below_global_max_db, prominence_db, both_sides_dipped)``:
+        prominence is the peak minus the HIGHER of the two valley minima (a
+        monotone slope therefore earns nothing); ``both_sides_dipped`` is
+        whether two valleys exist and each dips ``_EVIDENCE_DIP_DB`` below
+        the peak. ``None`` when peak or valleys are unmeasurable — absence
+        of evidence, which the caller treats as failing the gate.
+    """
+    if evidence_freqs.size == 0:
+        return None
+    half = _EVIDENCE_PEAK_HALF_HZ if f0_hz is None else max(_EVIDENCE_PEAK_HALF_HZ, 0.75 * f0_hz)
+    search = _EVIDENCE_SEARCH_HZ if f0_hz is None else max(_EVIDENCE_SEARCH_HZ, 2.5 * f0_hz)
+    low_limit = _MIN_FORMANT_HZ
+    high_limit = 0.995 * sample_rate_hz / 2.0
+
+    peak_mask = np.abs(evidence_freqs - slot_hz) <= half
+    if not np.any(peak_mask):
+        return None
+    peak = float(np.max(evidence_db[peak_mask]))
+
+    valleys: list[float] = []
+    left_mask = (evidence_freqs >= max(low_limit, slot_hz - search)) & (
+        evidence_freqs < slot_hz - half
+    )
+    if np.any(left_mask):
+        valleys.append(float(np.min(evidence_db[left_mask])))
+    right_mask = (evidence_freqs > slot_hz + half) & (
+        evidence_freqs <= min(high_limit, slot_hz + search)
+    )
+    if np.any(right_mask):
+        valleys.append(float(np.min(evidence_db[right_mask])))
+    if not valleys:
+        return None
+    prominence = peak - max(valleys)
+    both_sides_dipped = len(valleys) == 2 and all(v <= peak - _EVIDENCE_DIP_DB for v in valleys)
+    depth = float(np.max(evidence_db)) - peak
+    return depth, prominence, both_sides_dipped
+
+
 def _slot_estimates(
     track: list[tuple[float, float]], slot: int, n_frames: int
 ) -> tuple[ScalarEstimate, ScalarEstimate]:
@@ -599,6 +752,50 @@ def estimate_formants(
         frequency_estimate, bandwidth_estimate = _slot_estimates(tracks[slot], slot, n_frames)
         frequencies.append(frequency_estimate)
         bandwidths.append(bandwidth_estimate)
+
+    # --- Signal-evidence gate (see the _EVIDENCE_* constants) ---------------
+    # A stable track is evidence about the estimator; a spectral peak is
+    # evidence about the signal. Every "ok" slot must show one.
+    evidence_freqs, evidence_db = _evidence_spectrum(emphasized, fs2, f0_hz)
+    for slot in range(n_formants):
+        estimate = frequencies[slot]
+        if estimate.status != "ok":
+            continue
+        assert estimate.value is not None
+        evidence = _slot_evidence(evidence_freqs, evidence_db, estimate.value, f0_hz, fs2)
+        near_ceiling = estimate.value >= ceiling_hz - _EVIDENCE_CEILING_GUARD_HZ
+        supported = False
+        if evidence is not None:
+            depth, prominence, both_sides_dipped = evidence
+            if depth <= _EVIDENCE_DYNAMIC_RANGE_DB:
+                if near_ceiling:
+                    supported = prominence >= _EVIDENCE_CEILING_MARGIN_DB
+                else:
+                    supported = prominence >= _EVIDENCE_MARGIN_DB or (
+                        prominence >= _EVIDENCE_WEAK_MARGIN_DB and both_sides_dipped
+                    )
+        if not supported:
+            diagnostics: dict[str, float | int | str] = {
+                "slot": slot + 1,
+                "candidate_hz": round(estimate.value, 2),
+            }
+            if evidence is None:
+                diagnostics["prominence_db"] = "unmeasurable"
+            else:
+                diagnostics["prominence_db"] = round(evidence[1], 2)
+                diagnostics["depth_below_max_db"] = round(evidence[0], 2)
+            weak = inconclusive(
+                "hz",
+                _METHOD,
+                f"formant slot {slot + 1}: no spectral prominence at candidate frequency",
+                **diagnostics,
+            )
+            frequencies[slot] = weak
+            bandwidths[slot] = weak
+        else:
+            frequencies[slot] = replace(
+                estimate, details={**estimate.details, "prominence_db": round(evidence[1], 2)}
+            )
 
     # Enforce strict ascent among ok slots: an ok slot at or below its ok
     # predecessor contradicts the strictly-ascending pole contract, so the
