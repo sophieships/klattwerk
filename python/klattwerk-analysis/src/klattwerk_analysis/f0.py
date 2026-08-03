@@ -12,10 +12,37 @@ fundamental frequency estimator for speech and music", JASA 111(4):
 3. Absolute-threshold candidate selection (step 4): the first local minimum
    of the CMNDF below the threshold is chosen; if no lag dips below the
    threshold, the global minimum over the search range is used instead.
-4. Parabolic interpolation (step 5) of the *raw* difference function around
+4. Submultiple disambiguation: the fundamental period is the *smallest* lag
+   with a comparably deep CMNDF minimum — the property the absolute
+   threshold implements when it is crossed. When selection falls back to the
+   global minimum (noisy frames where no dip reaches the threshold), the
+   minima at ``tau*``, ``2 tau*``, ``3 tau*`` are statistically
+   indistinguishable and the argmin can land on a submultiple of F0. After
+   selection, the local minima near ``tau*/k`` (k = 2 .. tau*/tau_min) are
+   examined and the smallest lag whose depth is within a small margin of the
+   selected depth wins.
+5. Parabolic interpolation (step 5) of the *raw* difference function around
    the selected lag for a sub-sample period estimate. The paper notes that
    interpolating the normalized curve slightly biases the abscissa, so the
-   ordinates of ``d`` are used for the fit.
+   ordinates of ``d`` are used for the fit. Refined values are clamped to
+   ``[f0_min, f0_max]`` so interpolation cannot escape the search range.
+
+Boundary evidence
+-----------------
+A minimum pinned at the edge of the lag search range is evidence that the
+true period lies *outside* the range, not a measurement inside it. Two
+demotions guard against confidently folding an out-of-range fundamental
+into range:
+
+- A frame whose selected lag sits at or adjacent to ``tau_min`` or
+  ``tau_max`` is demoted to unvoiced with capped confidence.
+- The CMNDF at lags just below ``tau_min`` is inspected (never selected):
+  a minimum there competitive with the selected depth is the signature of a
+  fundamental above ``f0_max`` whose octave-down alias falls in range, and
+  the frame is demoted.
+
+:func:`summarize_f0` additionally refuses a summary whose median is pinned
+at the F0 range edge, recording ``at_search_boundary`` in the details.
 
 Chosen constants
 ----------------
@@ -87,6 +114,20 @@ _CONTINUITY_TOLERANCE = 1.2
 
 #: Harmonic/subharmonic factors an octave-type error can be explained by.
 _HARMONIC_FACTORS = (1.0 / 3.0, 0.5, 2.0, 3.0)
+
+#: CMNDF depth margin within which a smaller-lag minimum is "comparably
+#: deep" and preferred over the selected one (submultiple disambiguation),
+#: and within which a below-range minimum counts as competitive evidence of
+#: an out-of-range fundamental.
+_SUBMULTIPLE_MARGIN = 0.05
+
+#: Frames whose selected lag lies within this many samples of a search
+#: bound are treated as boundary-pinned and demoted: a minimum at the edge
+#: is evidence the true period lies outside the range.
+_EDGE_GUARD_LAGS = 1
+
+#: Relative tolerance for a summary median "pinned" at the F0 range edge.
+_BOUNDARY_MEDIAN_REL_TOL = 0.01
 
 #: Minimum number of confident voiced frames for a scalar summary.
 _MIN_CONFIDENT_FRAMES = 5
@@ -194,6 +235,61 @@ def _select_lag(cmndf_row: np.ndarray, tau_min: int, tau_max: int) -> int:
             tau += 1
         return tau
     return tau_min + int(np.argmin(search))
+
+
+def _disambiguate_submultiple(
+    cmndf_row: np.ndarray, tau: int, tau_min: int, tau_max: int
+) -> int:
+    """Prefer the smallest lag with a comparably deep CMNDF minimum.
+
+    The fundamental period is the smallest lag at which the signal matches a
+    shifted copy of itself; multiples of that period produce minima of the
+    same depth. When candidate selection falls back to the global minimum
+    (no dip crosses the absolute threshold), noise can make the argmin land
+    on ``2 tau_t`` or ``3 tau_t`` instead of the true ``tau_t``. This probes
+    the local minima near ``tau / k`` for each integer ``k`` with
+    ``tau / k >= tau_min`` and returns the smallest lag whose depth is
+    within ``_SUBMULTIPLE_MARGIN`` of the originally selected depth —
+    exactly the "first comparably deep dip" property the absolute-threshold
+    rule implements when the threshold is crossed.
+
+    Parameters
+    ----------
+    cmndf_row : numpy.ndarray
+        CMNDF of one frame, indexed by lag.
+    tau : int
+        Lag chosen by :func:`_select_lag`.
+    tau_min, tau_max : int
+        Inclusive lag search bounds.
+
+    Returns
+    -------
+    int
+        The smallest comparably deep lag; ``tau`` itself when no smaller
+        submultiple qualifies.
+    """
+    depth = cmndf_row[tau]
+    best = tau
+    for k in range(2, tau // tau_min + 1):
+        center = tau / k
+        # A few percent of slack around the exact submultiple absorbs the
+        # dip displacement caused by noise, jitter, and F0 drift.
+        radius = max(3, round(0.05 * center))
+        lo = max(tau_min, int(np.floor(center)) - radius)
+        hi = min(tau_max, int(np.ceil(center)) + radius)
+        if hi <= lo:
+            continue
+        local = lo + int(np.argmin(cmndf_row[lo : hi + 1]))
+        if cmndf_row[local] <= depth + _SUBMULTIPLE_MARGIN and local < best:
+            best = local
+    if best != tau:
+        # Settle to the bottom of the chosen dip so the depth (confidence)
+        # and the parabolic fit both refer to a genuine local minimum.
+        while best - 1 >= tau_min and cmndf_row[best - 1] < cmndf_row[best]:
+            best -= 1
+        while best + 1 <= tau_max and cmndf_row[best + 1] < cmndf_row[best]:
+            best += 1
+    return best
 
 
 def _refine_lag(diff_row: np.ndarray, tau: int, tau_max: int) -> float:
@@ -366,7 +462,8 @@ def track_f0(
         return FrameTrack(times_s=empty, values=empty.copy(), confidence=empty.copy())
 
     starts = np.arange(0, n - frame_len + 1, hop)
-    times = (starts + 0.5 * frame_len) / sample_rate_hz
+    # Center of an L-point frame spanning samples [s, s + L - 1] is s + (L-1)/2.
+    times = (starts + 0.5 * (frame_len - 1)) / sample_rate_hz
     values = np.full(starts.size, np.nan, dtype=np.float64)
     confidence = np.zeros(starts.size, dtype=np.float64)
 
@@ -388,37 +485,66 @@ def track_f0(
             if not finite_rows[k]:
                 continue  # stays NaN with zero confidence
             tau = _select_lag(cmndf[k], tau_min, tau_max)
+            tau = _disambiguate_submultiple(cmndf[k], tau, tau_min, tau_max)
             depth = float(cmndf[k, tau])
             frame_conf = float(np.clip(1.0 - depth, 0.0, 1.0))
+
+            # Boundary evidence: a lag pinned at the search edge, or a
+            # competitive minimum just below tau_min (the alias of a
+            # fundamental above f0_max), means the true period is likely
+            # outside the range — demote rather than report a folded value.
+            demoted = tau <= tau_min + _EDGE_GUARD_LAGS or tau >= tau_max - _EDGE_GUARD_LAGS
+            if not demoted:
+                probe_lo = max(2, tau_min // 2)
+                if probe_lo < tau_min:
+                    sub_depth = float(np.min(cmndf[k, probe_lo:tau_min]))
+                    demoted = sub_depth <= depth + _SUBMULTIPLE_MARGIN
+            if demoted:
+                confidence[idx] = min(frame_conf, _DEMOTED_CONFIDENCE_CAP)
+                continue  # value stays NaN: unvoiced by demotion
+
             confidence[idx] = frame_conf
             if frame_conf >= _VOICING_CONFIDENCE_MIN:
                 refined = _refine_lag(diff[k], tau, tau_max)
-                values[idx] = sample_rate_hz / refined
+                # Interpolation may not escape the contracted F0 range.
+                values[idx] = float(np.clip(sample_rate_hz / refined, f0_min_hz, f0_max_hz))
 
     values, confidence = _continuity_pass(values, confidence, f0_min_hz, f0_max_hz)
     return FrameTrack(times_s=times, values=values, confidence=confidence)
 
 
-def summarize_f0(track: FrameTrack) -> ScalarEstimate:
+def summarize_f0(
+    track: FrameTrack,
+    *,
+    f0_min_hz: float = 50.0,
+    f0_max_hz: float = 500.0,
+) -> ScalarEstimate:
     """Collapse an F0 track to one scalar estimate.
 
     Aggregates via :meth:`FrameTrack.summarize` — the median over frames
     with a finite value and confidence >= 0.5, with the mean confidence of
     those frames — and refuses to report a number when fewer than
     ``_MIN_CONFIDENT_FRAMES`` frames qualify, because a handful of frames
-    cannot distinguish periodicity from coincidence.
+    cannot distinguish periodicity from coincidence. A median pinned at the
+    edge of the F0 search range is likewise refused: a value at the bound
+    is evidence of a fundamental outside it, not a measurement inside it.
 
     Parameters
     ----------
     track : FrameTrack
         Output of :func:`track_f0`.
+    f0_min_hz, f0_max_hz : float, optional
+        The search range the track was produced with (defaults match
+        :func:`track_f0`), used only for the boundary-pinning check.
 
     Returns
     -------
     ScalarEstimate
         ``status="ok"`` with the median F0 in Hz when enough confident
         frames exist; ``status="inconclusive"`` (no value) otherwise, with
-        the reason and frame counts in ``details``.
+        the reason and frame counts in ``details``. A boundary-pinned
+        median reports ``at_search_boundary=1`` with the rejected candidate
+        value in ``details``.
     """
     n_frames = int(track.times_s.size)
     if n_frames == 0:
@@ -445,6 +571,19 @@ def summarize_f0(track: FrameTrack) -> ScalarEstimate:
     if summary is None:  # pragma: no cover - unreachable by construction
         return inconclusive("hz", _METHOD, "no confident voiced frames", n_frames=n_frames)
     median_hz, mean_confidence = summary
+    if (
+        median_hz <= f0_min_hz * (1.0 + _BOUNDARY_MEDIAN_REL_TOL)
+        or median_hz >= f0_max_hz * (1.0 - _BOUNDARY_MEDIAN_REL_TOL)
+    ):
+        return inconclusive(
+            "hz",
+            _METHOD,
+            "median pinned at the F0 search boundary",
+            at_search_boundary=1,
+            candidate_f0_hz=float(median_hz),
+            n_frames=n_frames,
+            n_confident=n_confident,
+        )
     return ScalarEstimate(
         value=median_hz,
         unit="hz",

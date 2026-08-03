@@ -207,6 +207,84 @@ def test_snr_degradation_lowers_mean_confidence_monotonically() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Subharmonic locks and out-of-range fundamentals must never be confident
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("f0", [130.0, 220.0, 300.0])
+def test_low_hnr_never_reports_confident_submultiple(f0: float) -> None:
+    """At 5 dB HNR no CMNDF dip crosses the threshold, so every frame takes
+    the global-minimum fallback where the dips at tau, 2tau, 3tau are
+    statistically indistinguishable. The result must be the true F0 or
+    inconclusive — never a confident submultiple."""
+    fs = 44100
+    rng = np.random.default_rng(int(f0))
+    x = _add_noise_at_snr(_harmonic_complex(f0, fs, 1.5), 5.0, rng)
+    estimate = summarize_f0(track_f0(x, fs))
+    assert estimate.status in ("ok", "inconclusive")
+    if estimate.status == "ok":
+        rel_error = abs(estimate.value - f0) / f0
+        print(f"5 dB HNR f0={f0}: {estimate.value:.2f} Hz, rel error {rel_error:.2e} "
+              f"(allowed 2.0e-02), confidence {estimate.confidence:.2f}")
+        assert rel_error < 0.02
+        # Explicitly: nowhere near any submultiple of the truth.
+        for divisor in (2.0, 3.0, 4.0):
+            assert abs(estimate.value - f0 / divisor) / (f0 / divisor) > 0.4
+
+
+@pytest.mark.parametrize("f0", [520.0, 550.0])
+def test_above_ceiling_fundamental_does_not_fold_into_range(f0: float) -> None:
+    """A fundamental above f0_max has its octave-down alias inside the lag
+    range; the competitive minimum just below tau_min must demote it."""
+    fs = 44100
+    t = np.arange(fs) / fs
+    x = np.sin(2.0 * np.pi * f0 * t)
+    estimate = summarize_f0(track_f0(x, fs))
+    print(f"above-ceiling {f0} Hz: status {estimate.status}, value {estimate.value}")
+    assert estimate.status != "ok"
+    assert estimate.value is None
+
+
+def test_below_floor_fundamental_is_not_pinned_at_range_edge() -> None:
+    fs = 44100
+    t = np.arange(fs) / fs
+    x = np.sin(2.0 * np.pi * 45.0 * t)
+    estimate = summarize_f0(track_f0(x, fs))
+    print(f"below-floor 45 Hz: status {estimate.status}, value {estimate.value}")
+    assert estimate.status != "ok"
+    assert estimate.value is None
+
+
+def test_summary_median_pinned_at_boundary_is_flagged_inconclusive() -> None:
+    """Direct unit check of the summary-level guard: a confident track whose
+    median sits at the range floor must be refused and flagged."""
+    from klattwerk_analysis.result import FrameTrack
+
+    n = 20
+    track = FrameTrack(
+        times_s=0.01 * np.arange(n),
+        values=np.full(n, 50.2),
+        confidence=np.full(n, 0.9),
+    )
+    estimate = summarize_f0(track)
+    assert estimate.status == "inconclusive"
+    assert estimate.value is None
+    assert estimate.details["at_search_boundary"] == 1
+    assert abs(estimate.details["candidate_f0_hz"] - 50.2) < 1e-9
+
+
+def test_reported_values_stay_inside_the_search_range() -> None:
+    """Parabolic refinement must not escape [f0_min, f0_max]."""
+    fs = 48000
+    for f0 in (60.0, 450.0):
+        track = track_f0(_blit(f0, fs, 0.8), fs)
+        finite = track.values[np.isfinite(track.values)]
+        assert finite.size
+        assert float(finite.min()) >= 50.0
+        assert float(finite.max()) <= 500.0
+
+
+# ---------------------------------------------------------------------------
 # Jitter
 # ---------------------------------------------------------------------------
 
