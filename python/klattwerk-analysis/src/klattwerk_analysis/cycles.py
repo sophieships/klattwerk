@@ -1,0 +1,440 @@
+"""Waveform-matched cycle boundaries with sub-sample refinement.
+
+Boundaries are found with the cross-correlation family of methods used by
+Praat's ``Sound: To PointProcess (periodic, cc)``: starting from an anchor
+placed on the strongest waveform peak, each successive boundary is the lag
+that maximizes the zero-mean normalized cross-correlation (ZNCC) between a
+template segment and the candidate segment roughly one period away, searched
+over a window around the expected period, then refined to sub-sample
+precision by parabolic interpolation of the correlation peak. Sub-sample
+refinement is load-bearing for perturbation measurement: at typical F0 one
+sample is 0.2--0.5 % of a period, so integer-sample boundaries would floor
+the measurable jitter at the same order as the quantities under test.
+
+Anchor choice
+    The anchor is the largest-magnitude sample after the first 5 ms of the
+    signal (the signal contract allows filter startup transients in the
+    first few milliseconds). Tracking proceeds both backward and forward
+    from the anchor, so leading silence or a slow onset costs only the
+    cycles that genuinely fail to match.
+
+Template and search window
+    The template spans 60 % of the locally expected period, anchored at the
+    current boundary. A template approaching a full period straddles the
+    next excitation instant, and under jitter its best-matching lag is then
+    a compromise between two adjacent periods — sliding excitation energy
+    at the window edges also perturbs the ZNCC normalization — biasing each
+    measured period toward the local average and shrinking measured jitter
+    (verified empirically against constructed trains with known period
+    sequences); 60 % keeps the template strictly inside a single cycle
+    while retaining well over a hundred samples of waveform at any F0 in
+    the 50--500 Hz contract. Candidate integer lags cover
+    ``expected_period * (1 +/- max_jump_pct/100)``; the expected period is
+    the F0 prior for the first transition and the last accepted lag after
+    that.
+
+Acceptance rule
+    A transition is accepted iff (a) the correlation peak lies strictly
+    inside the search window -- a peak pinned to a window edge means the
+    true maximum may lie outside; (b) the peak ZNCC is at least 0.5,
+    comparable to Praat's default voicing threshold, below which the
+    periodicity hypothesis is not meaningfully supported; and (c) the
+    refined lag stays within [0.5, 2.0] times the prior period, an octave
+    guard against slow drift away from the seeded search region. Tracking
+    in a direction stops at the first rejected transition, so accepted
+    cycles form one contiguous run.
+
+Per-cycle amplitude
+    The amplitude of cycle ``k`` is the peak-to-peak value (maximum minus
+    minimum) of the waveform within half a local period centered on the
+    cycle's left boundary (boundary +/- 37.5 % of the cycle's period), with
+    each extremum refined by parabolic interpolation through its two
+    neighbor samples. Boundaries sit on the excitation's dominant waveform
+    peak -- which may be a positive or a negative lobe -- so a window
+    centered there captures the whole excitation event of one cycle while
+    excluding its neighbors, regardless of waveform polarity; a window
+    spanning boundary-to-boundary would straddle the next excitation.
+    Parabolic refinement of the extrema matters for the same reason as
+    sub-sample boundaries: on the integer grid the sampled peak height
+    varies with sampling phase by up to a few tenths of a percent for
+    formant-range components, which would floor the measurable shimmer.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from .result import Status
+
+__all__ = ["CycleTrack", "find_cycles"]
+
+#: Startup-transient guard: the anchor search begins after this many seconds.
+_STARTUP_GUARD_S = 0.005
+
+#: Template length as a fraction of the locally expected period (see module
+#: docstring for why well under a full period).
+_TEMPLATE_FRACTION = 0.6
+
+#: Half-width of the per-cycle amplitude window, as a fraction of the local
+#: period, centered on the cycle's left boundary.
+_AMPLITUDE_HALF_FRACTION = 0.375
+
+#: Minimum peak ZNCC for a transition to be accepted.
+_MIN_CORRELATION = 0.5
+
+#: Octave guard: accepted lags must stay within these multiples of the prior.
+_PERIOD_PRIOR_BOUNDS = (0.5, 2.0)
+
+#: Minimum expected period in samples for tracking to be attempted at all.
+_MIN_PERIOD_SAMPLES = 16
+
+#: Minimum number of accepted periods for an "ok" track.
+_MIN_PERIODS_OK = 3
+
+
+@dataclass(frozen=True, eq=False)
+class CycleTrack:
+    """Accepted cycle boundaries and per-cycle measures for one signal.
+
+    Parameters
+    ----------
+    boundary_times_s : numpy.ndarray
+        Accepted cycle boundaries in seconds, strictly ascending, with
+        sub-sample precision. Boundaries sit on corresponding waveform
+        peaks, so consecutive differences are the local periods.
+    periods_s : numpy.ndarray
+        Local periods, ``len(boundary_times_s) - 1`` entries; entry ``k``
+        is ``boundary_times_s[k + 1] - boundary_times_s[k]``.
+    amplitudes : numpy.ndarray
+        One peak-to-peak amplitude per accepted cycle (same length as
+        ``periods_s``): the boundary-centered window and parabolic extremum
+        refinement are documented in the module docstring.
+    match_correlations : numpy.ndarray
+        Peak ZNCC of each accepted boundary transition, in ``[-1, 1]``,
+        same length as ``periods_s``.
+    status : Status
+        ``"ok"`` when at least three periods were accepted, otherwise
+        ``"inconclusive"`` (silence, noise, too-short input, or too few
+        matching cycles). Never ``"failed"``.
+    details : dict of str to float, int, or str
+        Diagnostics: anchor position, thresholds in force, stop reasons for
+        each tracking direction, and summary statistics.
+
+    Raises
+    ------
+    ValueError
+        If array lengths are inconsistent, boundaries are not strictly
+        ascending, or ``status`` is not ``"ok"``/``"inconclusive"``.
+    """
+
+    boundary_times_s: np.ndarray
+    periods_s: np.ndarray
+    amplitudes: np.ndarray
+    match_correlations: np.ndarray
+    status: Status
+    details: dict[str, float | int | str]
+
+    def __post_init__(self) -> None:
+        boundaries = np.array(self.boundary_times_s, dtype=np.float64, copy=True)
+        periods = np.array(self.periods_s, dtype=np.float64, copy=True)
+        amplitudes = np.array(self.amplitudes, dtype=np.float64, copy=True)
+        correlations = np.array(self.match_correlations, dtype=np.float64, copy=True)
+
+        named = (
+            ("boundary_times_s", boundaries),
+            ("periods_s", periods),
+            ("amplitudes", amplitudes),
+            ("match_correlations", correlations),
+        )
+        for name, array in named:
+            if array.ndim != 1:
+                raise ValueError(f"{name} must be 1-D, got {array.ndim}-D")
+        n_cycles = max(boundaries.size - 1, 0)
+        for name, array in named[1:]:
+            if array.size != n_cycles:
+                raise ValueError(
+                    f"{name} must have {n_cycles} entries for "
+                    f"{boundaries.size} boundaries, got {array.size}"
+                )
+        if boundaries.size > 1 and not np.all(np.diff(boundaries) > 0.0):
+            raise ValueError("boundary_times_s must be strictly ascending")
+        if self.status not in ("ok", "inconclusive"):
+            raise ValueError(f'status must be "ok" or "inconclusive", got {self.status!r}')
+        if not isinstance(self.details, dict):
+            raise ValueError(f"details must be a dict, got {type(self.details).__name__}")
+
+        for _, array in named:
+            array.flags.writeable = False
+        object.__setattr__(self, "boundary_times_s", boundaries)
+        object.__setattr__(self, "periods_s", periods)
+        object.__setattr__(self, "amplitudes", amplitudes)
+        object.__setattr__(self, "match_correlations", correlations)
+
+
+def find_cycles(
+    x: np.ndarray, sample_rate_hz: int, f0_hz: float, *, max_jump_pct: float = 25.0
+) -> CycleTrack:
+    """Locate cycle boundaries by waveform matching around an F0 prior.
+
+    Parameters
+    ----------
+    x : numpy.ndarray
+        1-D signal, any dtype convertible to ``float64``. Never modified.
+    sample_rate_hz : int
+        Sample rate in Hz.
+    f0_hz : float
+        Prior mean F0 estimate (from a separate estimator) used only to
+        seed the period search window; boundaries themselves come from
+        waveform matching.
+    max_jump_pct : float, optional
+        Half-width of the lag search window as a percentage of the locally
+        expected period, and thus also the maximum accepted period-to-period
+        jump. Default ``25.0``; must lie strictly between 0 and 100.
+
+    Returns
+    -------
+    CycleTrack
+        Accepted boundaries, periods, amplitudes, and match correlations.
+        Silence, noise-only, non-finite, or too-short input yields an empty
+        track with ``status="inconclusive"``; no signal content ever raises.
+
+    Raises
+    ------
+    ValueError
+        Only for malformed arguments: non-1-D ``x``, non-positive
+        ``sample_rate_hz``, non-finite or non-positive ``f0_hz``, or
+        ``max_jump_pct`` outside ``(0, 100)``.
+    """
+    signal = np.asarray(x, dtype=np.float64)
+    if signal.ndim != 1:
+        raise ValueError(f"x must be 1-D, got {signal.ndim}-D")
+    if isinstance(sample_rate_hz, bool) or not isinstance(sample_rate_hz, int):
+        raise ValueError(f"sample_rate_hz must be an int, got {type(sample_rate_hz).__name__}")
+    if sample_rate_hz <= 0:
+        raise ValueError(f"sample_rate_hz must be positive, got {sample_rate_hz}")
+    f0 = float(f0_hz)
+    if not math.isfinite(f0) or f0 <= 0.0:
+        raise ValueError(f"f0_hz must be finite and positive, got {f0_hz!r}")
+    jump = float(max_jump_pct)
+    if not math.isfinite(jump) or not 0.0 < jump < 100.0:
+        raise ValueError(f"max_jump_pct must lie in (0, 100), got {max_jump_pct!r}")
+
+    fs = float(sample_rate_hz)
+    period_prior = fs / f0
+    if signal.size and not np.all(np.isfinite(signal)):
+        return _inconclusive_track("non-finite samples present", f0)
+    if period_prior < _MIN_PERIOD_SAMPLES:
+        return _inconclusive_track("f0 prior leaves too few samples per period", f0)
+    guard = int(round(_STARTUP_GUARD_S * fs))
+    # Room for the anchor plus at least ~3 periods of trackable signal.
+    if signal.size < guard + int(math.ceil(3.5 * period_prior)):
+        return _inconclusive_track("signal too short for cycle tracking", f0)
+
+    magnitudes = np.abs(signal[guard:])
+    if float(magnitudes.max()) <= 0.0:
+        return _inconclusive_track("silent input", f0)
+    anchor = guard + int(np.argmax(magnitudes))
+
+    window = jump / 100.0
+    back_marks, back_corrs, back_stop = _track(signal, anchor, period_prior, window, -1)
+    fwd_marks, fwd_corrs, fwd_stop = _track(signal, anchor, period_prior, window, +1)
+
+    marks = back_marks[::-1] + [float(anchor)] + fwd_marks
+    correlations = back_corrs[::-1] + fwd_corrs
+    boundary_times = np.asarray(marks, dtype=np.float64) / fs
+    periods = np.diff(boundary_times)
+    amplitudes = _cycle_amplitudes(signal, marks)
+
+    n_periods = periods.size
+    details: dict[str, float | int | str] = {
+        "n_boundaries": len(marks),
+        "n_periods": int(n_periods),
+        "anchor_time_s": anchor / fs,
+        "f0_prior_hz": f0,
+        "search_window_pct": jump,
+        "template_fraction": _TEMPLATE_FRACTION,
+        "amplitude_half_window_fraction": _AMPLITUDE_HALF_FRACTION,
+        "min_correlation": _MIN_CORRELATION,
+        "stop_reason_backward": back_stop,
+        "stop_reason_forward": fwd_stop,
+    }
+    if n_periods:
+        details["mean_period_s"] = float(np.mean(periods))
+        details["median_match_correlation"] = float(np.median(correlations))
+        details["min_match_correlation"] = float(np.min(correlations))
+
+    status: Status = "ok" if n_periods >= _MIN_PERIODS_OK else "inconclusive"
+    if status == "inconclusive":
+        details["reason"] = (
+            f"only {n_periods} accepted period(s); at least {_MIN_PERIODS_OK} required"
+        )
+    return CycleTrack(
+        boundary_times_s=boundary_times,
+        periods_s=periods,
+        amplitudes=amplitudes,
+        match_correlations=np.asarray(correlations, dtype=np.float64),
+        status=status,
+        details=details,
+    )
+
+
+def _inconclusive_track(reason: str, f0_prior_hz: float) -> CycleTrack:
+    """Empty track for legal-but-uninformative input, reason on record."""
+    empty = np.empty(0, dtype=np.float64)
+    return CycleTrack(
+        boundary_times_s=empty,
+        periods_s=empty,
+        amplitudes=empty,
+        match_correlations=empty,
+        status="inconclusive",
+        details={"reason": reason, "f0_prior_hz": float(f0_prior_hz)},
+    )
+
+
+def _track(
+    signal: np.ndarray, anchor: int, period_prior: float, window: float, direction: int
+) -> tuple[list[float], list[float], str]:
+    """Track boundaries from ``anchor`` in one direction.
+
+    Returns the accepted marks (sample positions, sub-sample precise, in
+    encounter order), the peak ZNCC of each accepted transition, and the
+    reason tracking stopped.
+    """
+    marks: list[float] = []
+    correlations: list[float] = []
+    expected = period_prior
+    position = float(anchor)
+    while True:
+        start = int(round(position))
+        length = max(8, int(round(_TEMPLATE_FRACTION * expected)))
+        lag_lo = max(2, int(math.floor(expected * (1.0 - window))))
+        lag_hi = int(math.ceil(expected * (1.0 + window)))
+        if lag_hi - lag_lo < 3:
+            return marks, correlations, "degenerate_search_window"
+        # One extra lag on each side so the acceptance-range peak always has
+        # both parabola neighbors available.
+        lo_ext, hi_ext = lag_lo - 1, lag_hi + 1
+        if direction > 0:
+            if start + hi_ext + length > signal.size:
+                return marks, correlations, "end_of_signal"
+        elif start - hi_ext < 0 or start + length > signal.size:
+            return marks, correlations, "end_of_signal"
+
+        rho = _zncc_by_lag(signal, start, length, lo_ext, hi_ext, direction)
+        peak_index = int(np.argmax(rho))
+        lag_int = lo_ext + peak_index
+        if lag_int <= lag_lo or lag_int >= lag_hi:
+            return marks, correlations, "peak_at_window_edge"
+        peak_rho = float(rho[peak_index])
+        if peak_rho < _MIN_CORRELATION:
+            return marks, correlations, "low_correlation"
+        offset = _parabolic_offset(
+            float(rho[peak_index - 1]), peak_rho, float(rho[peak_index + 1])
+        )
+        lag_sub = lag_int + offset
+        low, high = _PERIOD_PRIOR_BOUNDS
+        if not low * period_prior <= lag_sub <= high * period_prior:
+            return marks, correlations, "period_outside_prior_bounds"
+
+        position += direction * lag_sub
+        marks.append(position)
+        correlations.append(min(1.0, max(-1.0, peak_rho)))
+        expected = lag_sub
+
+
+def _zncc_by_lag(
+    signal: np.ndarray, start: int, length: int, lag_lo: int, lag_hi: int, direction: int
+) -> np.ndarray:
+    """Zero-mean NCC between the template at ``start`` and lagged segments.
+
+    The template is ``signal[start : start + length]``; the candidate at lag
+    ``tau`` starts at ``start + direction * tau``. Returns one value per
+    integer lag, ascending from ``lag_lo`` to ``lag_hi`` inclusive.
+    Degenerate (flat) segments yield 0 rather than dividing by zero, so
+    silence can never fake a match.
+    """
+    template = signal[start : start + length]
+    template = template - template.mean()
+    template_energy = float(template @ template)
+
+    if direction > 0:
+        region = signal[start + lag_lo : start + lag_hi + length]
+    else:
+        region = signal[start - lag_hi : start - lag_lo + length]
+    # With a zero-mean template, sum((u - mean u)(v - mean v)) = sum(u_c * v),
+    # so a plain sliding dot product gives the covariance term directly.
+    covariances = np.correlate(region, template, mode="valid")
+    cumulative = np.concatenate(([0.0], np.cumsum(region)))
+    cumulative_sq = np.concatenate(([0.0], np.cumsum(region * region)))
+    window_sums = cumulative[length:] - cumulative[:-length]
+    window_sq = cumulative_sq[length:] - cumulative_sq[:-length]
+    window_var = np.maximum(window_sq - window_sums * window_sums / length, 0.0)
+
+    denom = np.sqrt(template_energy * window_var)
+    rho = np.zeros_like(covariances)
+    np.divide(covariances, denom, out=rho, where=denom > 0.0)
+    if direction < 0:
+        # Window index ascends as the lag descends; flip to ascending lag.
+        rho = rho[::-1]
+    return rho
+
+
+def _parabolic_offset(left: float, center: float, right: float) -> float:
+    """Sub-sample offset of the vertex of the parabola through three points.
+
+    Standard three-point interpolation of a sampled correlation peak;
+    clamped to ``[-0.5, 0.5]`` because a genuine sample-domain maximum can
+    never sit further than half a sample from the true peak.
+    """
+    denom = left - 2.0 * center + right
+    if denom == 0.0:
+        return 0.0
+    offset = 0.5 * (left - right) / denom
+    return min(0.5, max(-0.5, offset))
+
+
+def _refined_extremum_value(signal: np.ndarray, index: int) -> float:
+    """Extremum value refined by a parabola through the neighbor samples.
+
+    Works for maxima and minima alike. Falls back to the raw sample at the
+    array edges or when the three points are collinear or not a genuine
+    local extremum.
+    """
+    if index <= 0 or index >= signal.size - 1:
+        return float(signal[index])
+    left = float(signal[index - 1])
+    center = float(signal[index])
+    right = float(signal[index + 1])
+    denom = left - 2.0 * center + right
+    if denom == 0.0:
+        return center
+    offset = 0.5 * (left - right) / denom
+    if not -1.0 <= offset <= 1.0:
+        return center
+    return center - 0.25 * (left - right) * offset
+
+
+def _cycle_amplitudes(signal: np.ndarray, marks: list[float]) -> np.ndarray:
+    """Peak-to-peak amplitude of each cycle, boundary-centered window.
+
+    See the module docstring for why the window is centered on the cycle's
+    left boundary and why the extrema are parabolically refined.
+    """
+    amplitudes = np.empty(max(len(marks) - 1, 0), dtype=np.float64)
+    for k in range(amplitudes.size):
+        span = marks[k + 1] - marks[k]
+        i0 = max(int(round(marks[k] - _AMPLITUDE_HALF_FRACTION * span)), 0)
+        i1 = min(int(round(marks[k] + _AMPLITUDE_HALF_FRACTION * span)), signal.size)
+        if i1 - i0 < 2:
+            amplitudes[k] = 0.0
+            continue
+        segment = signal[i0:i1]
+        j_max = i0 + int(np.argmax(segment))
+        j_min = i0 + int(np.argmin(segment))
+        amplitudes[k] = _refined_extremum_value(signal, j_max) - _refined_extremum_value(
+            signal, j_min
+        )
+    return amplitudes
