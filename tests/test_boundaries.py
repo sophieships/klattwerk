@@ -69,3 +69,28 @@ def test_conformance_engine_does_not_import_the_lab_prototype() -> None:
     assert not offenders, (
         "the conformance engine must not depend on the v0 lab prototype:\n" + "\n".join(offenders)
     )
+
+
+def test_renderer_suite_does_not_import_the_analyzer() -> None:
+    """Renderer unit tests must not validate the renderer through the analyzer.
+
+    Cross-validation — comparing analyzer estimates against renderer targets — belongs
+    to the validation gate, which runs only after analysis has finished (charter §3.2).
+    The analyzer sits in the root dev dependency group, so nothing but this test stops a
+    renderer unit test from quietly importing it; that would let a correlated defect
+    validate itself inside the unit suite, exactly what ADR-001's boundary exists to
+    prevent. Renderer source is scanned too, for the same reason.
+    """
+    offenders: list[str] = []
+    scanned = 0
+    for tree in (REPO_ROOT / "tests", REPO_ROOT / "src" / "klattwerk"):
+        for source in sorted(tree.rglob("*.py")):
+            scanned += 1
+            for name in sorted(_imported_names(source)):
+                if name == "klattwerk_analysis" or name.startswith("klattwerk_analysis."):
+                    offenders.append(f"{source.relative_to(REPO_ROOT)} imports {name!r}")
+    assert scanned >= 20, f"vacuity guard: only {scanned} files scanned"
+    assert not offenders, (
+        "the renderer suite must not reach into the analyzer distribution:\n"
+        + "\n".join(offenders)
+    )

@@ -52,19 +52,42 @@ def test_no_static_import_of_the_renderer() -> None:
 
 
 def test_no_dynamic_import_of_the_renderer() -> None:
-    """A static scan misses ``importlib``; importing every module catches the rest.
+    """A static scan misses ``importlib``; importing every module catches import time.
 
     Runs in a subprocess so that a renderer module already imported by another test
-    in this session cannot mask a real violation.
+    in this session cannot mask a real violation. Import alone leaves a call-time
+    blind spot — a dynamic import placed inside a function body fires only when the
+    function runs — so after importing everything the probe EXERCISES the full public
+    pipeline (``analyze`` on a synthetic voiced signal, plus a WAV round trip) and only
+    then inspects ``sys.modules``. A renderer module pulled in at any point of the
+    analysis path fails the check.
     """
     program = """
-import importlib, pkgutil, sys
+import importlib, pkgutil, sys, tempfile
+from pathlib import Path
+import numpy as np
+import soundfile as sf
 import klattwerk_analysis
 
 for info in pkgutil.walk_packages(
     klattwerk_analysis.__path__, prefix="klattwerk_analysis."
 ):
     importlib.import_module(info.name)
+
+from klattwerk_analysis import analyze, analyze_wav
+
+fs = 44100
+t = np.arange(int(0.3 * fs)) / fs
+x = np.zeros(t.size)
+for k in range(1, 20):
+    x += (0.8 ** k) * np.sin(2.0 * np.pi * 120.0 * k * t)
+x *= 0.1
+result = analyze(x, fs)
+result.to_document()
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "probe.wav"
+    sf.write(path, x.astype(np.float32), fs, subtype="FLOAT")
+    analyze_wav(path).to_document()
 
 leaked = sorted(
     name for name in sys.modules
