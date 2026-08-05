@@ -49,9 +49,10 @@ on correlated defects given a single-language stack (ADR-001).
 
 ## 3. The pull requests
 
-Current status: PRs 0–5 are merged on `main`; PR 6 is in progress. Gate 0's technical
-artifacts exist, but its licence and citation-confirmation owner decisions remain open and
-continue to block a public release.
+Current status: PRs 0–6 are merged on `main`; PR 7 is implemented on `pr/07-release` and
+its reference-platform candidate report is green. Gate 0's technical artifacts exist, but
+its licence and citation-confirmation owner decisions and the other machine-readable P1
+entries in `release/blockers-v1.json` continue to block a public release.
 
 ### PR 0 — `pr/00-charter` (Gate 0: charter, semantics, clean-room freeze)
 
@@ -193,3 +194,22 @@ following Definition-of-Done items cannot be closed here and are tracked as open
 
 Sweep sizes actually executed are recorded in each report's header. A reduced sweep is
 never described as a full one.
+
+## 5. Gate 8 execution record
+
+Implemented commits on `pr/07-release`:
+
+| Plan row | Commit | Result |
+|---|---|---|
+| 7.1 | `68283df` | deterministic valid/invalid fuzz harness; reduced 200/200/20 run passes |
+| 7.2 | `5b5bbbd` | Linux/macOS/Windows CI plus repeated deterministic artifacts |
+| 7.3 | `e9701ce` | Praat 6.6.30 metric-oracle script, exact version guard, and mapping document |
+| 7.4 | `0999dd4` | README, tutorial, parameter glossary, and explicit limitations |
+| 7.5 | `347c51b` | blocker registry and one-command consolidated release report |
+| hardening | `0735222` | clean-wheel installation smoke and representative passing conformance case |
+
+The consolidated reference-platform run at `0735222` passes lint, 1,363 tests (plus one
+intentional skip), 71 repeated deterministic artifact tests, both package builds, clean
+wheel installation/CLI smoke, one end-to-end blind conformance case, the 18-condition
+reduced calibration, and the declared reduced fuzz corpus. It reports seven open P1
+blockers and therefore states `public_release_ready: false`.

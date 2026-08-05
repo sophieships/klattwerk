@@ -45,7 +45,11 @@ candidate stage, known P1 blockers include:
 - Linux and Windows CI evidence must be green and retained;
 - the dynamic render path measures about 0.21 real-time factor, missing the ≤0.10 target;
 - the five-formant blind acoustic claim is not supported because F5 is not identifiable;
-- the full release-scale fuzz/evidence corpus and a non-author reproduction must be run.
+- a non-author reproduction must be run.
+
+The full release-scale fuzz and 300-condition calibration corpus is tracked separately as
+a P2 evidence gap: the harness and dispatchable workflow exist, while the checked-in local
+evidence is deliberately labeled as reduced.
 
 These blockers do not invalidate the renderer's analytic pole/source evidence. They do
 prevent describing the repository as a released MVP or claiming stronger black-box
