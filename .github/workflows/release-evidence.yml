@@ -38,6 +38,7 @@ jobs:
           RENDER_CASES=300
           FULL_CALIBRATION=1
       - name: Archive evidence
+        if: always()
         uses: actions/upload-artifact@v7.0.1
         with:
           name: release-evidence
