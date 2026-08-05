@@ -371,23 +371,32 @@ def test_corrupted_artifact_is_refused(
 
 
 @pytest.mark.parametrize("factor", SUPPORTED_OVERSAMPLE_FACTORS)
-def test_fresh_design_reproduces_pinned_artifact(
-    factor: int, pinned_designs: dict[int, resample.DecimatorDesign]
+def test_fresh_design_obeys_platform_policy(
+    factor: int,
+    pinned_designs: dict[int, resample.DecimatorDesign],
+    reference_build: bool,
 ) -> None:
-    """Drift detector: a fresh Kaiser design reproduces the pinned taps bit-for-bit.
+    """Run the exact drift detector only where exact design bytes are contractual.
 
     When a NumPy or SciPy upgrade moves ``sinc`` or the ``I0`` Bessel implementation,
-    this test fails and a human decides what to do (model-v1 §15.3, ADR-003) — instead
-    of every render changing quietly.
+    the reference build fails and a human decides what to do (model-v1 §15.3, ADR-003).
+    Other supported platforms use the checked-in taps and prove a fresh design remains
+    numerically equivalent without falsely claiming cross-platform transcendental bytes.
     """
     pinned = pinned_designs[factor]
     fresh = resample.design_decimator_from_spec(factor)
-    assert fresh.sha256 == pinned.sha256, (
-        "regenerated Kaiser design no longer matches the pinned artifact: a dependency "
-        "upgrade has moved the design math; escalate rather than re-pin silently"
-    )
-    assert np.array_equal(fresh.taps, pinned.taps)
     assert fresh.group_delay_samples == pinned.group_delay_samples
+    if reference_build:
+        assert fresh.sha256 == pinned.sha256, (
+            "regenerated Kaiser design no longer matches the pinned artifact: a dependency "
+            "upgrade has moved the design math; escalate rather than re-pin silently"
+        )
+        assert np.array_equal(fresh.taps, pinned.taps)
+    else:
+        assert fresh.taps.size == pinned.taps.size
+        assert np.array_equal(fresh.taps, fresh.taps[::-1])
+        assert abs(math.fsum(fresh.taps.tolist()) - 1.0) <= 1e-14
+        assert float(np.max(np.abs(fresh.taps - pinned.taps))) <= 1e-12
 
 
 # --- decimation semantics ---------------------------------------------------------------

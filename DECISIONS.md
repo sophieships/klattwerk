@@ -79,6 +79,7 @@ written · **R** = repository-level choice made during Gate 0 with no ADR.
 | D-048 | 2026-08-04 | Replacing 60,000 tiny `lfilter` calls in the two-second dynamic fixture with the identical rounding-profile-aware recurrence preserves all analytic and golden evidence and improves reference RTF from ~0.33 to ~0.21. The ≤0.10 dynamic target remains open and is not redefined | coordinator | R | `docs/reports/mvp-dynamic-v1.md` |
 | D-049 | 2026-08-04 | The Gate 8 external metric oracle is pinned to Praat 6.6.30 and invoked only through the released binary's documented CLI. It compares target-blind F0 and Burg formant estimates; it is not a runtime dependency or a waveform-compatibility oracle | coordinator | R | `docs/PRAAT_ORACLE.md` |
 | D-050 | 2026-08-04 | `release/blockers-v1.json` is the machine-readable release-blocker authority. The consolidated report distinguishes green candidate checks from public-release readiness; an open P1 can never be hidden by a green test suite | coordinator | R | `tools/generate_release_report.py` |
+| D-051 | 2026-08-04 | Gate 8 CI realizes the already-frozen ADR-007 platform policy: the designated macOS/arm64/CPython 3.14.2 build must match checked-in hashes exactly; Linux and Windows must be bit-repeatable within their build and pass metric-equivalence suites, but must not be compared to reference-build transcendental/FMA bytes | coordinator | R | `specs/reference-platform-v1.md`, ADR-007 |
 
 ---
 

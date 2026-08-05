@@ -55,8 +55,10 @@ def test_golden_corpus_is_present() -> None:
 
 
 @pytest.mark.parametrize("name,entry", _ENTRIES, ids=[name for name, _ in _ENTRIES])
-def test_golden_render_reproduces_bit_for_bit(name: str, entry: dict) -> None:
-    """Re-render the fixture on the block path; every frozen digest must match."""
+def test_golden_render_obeys_platform_reproducibility_policy(
+    name: str, entry: dict, reference_build: bool
+) -> None:
+    """Require frozen hashes on the reference build and repeatability elsewhere."""
     spec = load_voice_spec(FIXTURE_ROOT / "voices" / f"{name}.yaml")
     assert spec_sha256(spec) == entry["spec_sha256"], (
         f"{name}: the fixture specification itself changed; golden hashes freeze a"
@@ -65,17 +67,24 @@ def test_golden_render_reproduces_bit_for_bit(name: str, entry: dict) -> None:
     result = render_voice(spec)
     assert result.oversample_factor == entry["oversample_factor"]
     assert result.waveform.size == entry["n_samples"]
-    assert _digest(result.waveform) == entry["waveform_sha256"], (
-        f"{name}: waveform hash mismatch — a model change (record it in DECISIONS.md or"
-        " mint a new model_version), never a silent re-freeze"
-    )
     wav = encode_float32_wav(result.waveform, entry["sample_rate_hz"])
-    assert hashlib.sha256(wav).hexdigest() == entry["wav_sha256"]
+    if reference_build:
+        assert _digest(result.waveform) == entry["waveform_sha256"], (
+            f"{name}: waveform hash mismatch — a model change (record it in DECISIONS.md"
+            " or mint a new model_version), never a silent re-freeze"
+        )
+        assert hashlib.sha256(wav).hexdigest() == entry["wav_sha256"]
+    else:
+        repeated = render_voice(spec)
+        assert np.array_equal(result.waveform, repeated.waveform)
+        assert wav == encode_float32_wav(repeated.waveform, entry["sample_rate_hz"])
 
 
 @pytest.mark.parametrize("path", PROBE_FILES, ids=[path.name for path in PROBE_FILES])
-def test_probe_fixture_reproduces_bit_for_bit(path: Path) -> None:
-    """Rebuild the probe through its declared cascade; the frozen digest must match."""
+def test_probe_fixture_obeys_platform_reproducibility_policy(
+    path: Path, reference_build: bool
+) -> None:
+    """Require frozen hashes on the reference build and repeatability elsewhere."""
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if doc["probe"] == "impulse":
         excitation = impulse_probe(
@@ -90,7 +99,16 @@ def test_probe_fixture_reproduces_bit_for_bit(path: Path) -> None:
         np.asarray(doc["tract"]["bandwidths_hz"], dtype=np.float64),
         float(doc["sample_rate_hz"]),
     )
-    assert _digest(response) == doc["golden"]["response_sha256"], (
-        f"{path.name}: probe response hash mismatch — the cascade or the probe path"
-        " changed behaviour"
-    )
+    if reference_build:
+        assert _digest(response) == doc["golden"]["response_sha256"], (
+            f"{path.name}: probe response hash mismatch — the cascade or the probe path"
+            " changed behaviour"
+        )
+    else:
+        repeated = cascade(
+            excitation,
+            np.asarray(doc["tract"]["formants_hz"], dtype=np.float64),
+            np.asarray(doc["tract"]["bandwidths_hz"], dtype=np.float64),
+            float(doc["sample_rate_hz"]),
+        )
+        assert np.array_equal(response, repeated)
