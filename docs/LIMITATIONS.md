@@ -46,9 +46,11 @@ candidate stage, known P1 blockers include:
 - the five-formant blind acoustic claim is not supported because F5 is not identifiable;
 - a non-author reproduction must be run.
 
-The full release-scale fuzz and 300-condition calibration corpus is tracked separately as
-a P2 evidence gap: the harness and dispatchable workflow exist, while the checked-in local
-evidence is deliberately labeled as reduced.
+The full release-scale fuzz and 300-condition calibration corpus has now run and is
+retained. It confirms the observability limitation rather than closing it: 114/300 cases
+have at least one strict fail or inconclusive result, chiefly F2 ambiguity plus four F1
+misses; F5 remains inconclusive in 300/300 cases. See the
+[full calibration report](reports/mvp-voice-calibration-release-v1.md).
 
 Linux, macOS, and Windows now pass the full suite and deterministic repeat workflow for the
 release branch. Exact hashes remain a designated-reference-build claim; the other platforms

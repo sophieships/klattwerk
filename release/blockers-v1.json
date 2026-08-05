@@ -35,10 +35,14 @@
     {
       "id": "RB-004",
       "severity": "P2",
-      "status": "open",
+      "status": "closed",
       "owner": "release owner",
       "summary": "Run the full 10,000-valid, 10,000-invalid fuzz corpus with 300 rendered cases and the planned 300-condition calibration corpus.",
-      "evidence": [".github/workflows/release-evidence.yml", "docs/reports/mvp-voice-calibration-v1.md"],
+      "evidence": [
+        ".github/workflows/release-evidence.yml",
+        "docs/reports/mvp-voice-calibration-release-v1.md",
+        "https://github.com/sophieships/klattwerk/actions/runs/30986320669"
+      ],
       "closure": "Retain machine-readable summaries whose headers show the full actual cardinalities."
     },
     {
