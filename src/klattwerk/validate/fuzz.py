@@ -69,7 +69,12 @@ def random_valid_document(rng: random.Random) -> dict[str, Any]:
             "source_oversample_factor": 8,
             "seed": rng.randrange(0, 2**64),
             "output_gain_db": -30.0,
-            "headroom_policy": "error",
+            # The accepted schema envelope includes gain/formant combinations that can
+            # legitimately exceed full scale. Fuzzing asks whether they render finite and
+            # deterministically, not whether a separate release headroom policy refuses
+            # them, so retain the samples explicitly instead of misclassifying that
+            # expected refusal as a model crash.
+            "headroom_policy": "allow",
         },
         "source": {
             "f0_hz": rng.uniform(50.0, 500.0),
