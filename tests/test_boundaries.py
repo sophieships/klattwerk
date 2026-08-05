@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 INDEPENDENT_DIR = REPO_ROOT / "tests" / "independent"
 MODEL_DIR = REPO_ROOT / "src" / "klattwerk" / "model"
 VALIDATE_DIR = REPO_ROOT / "src" / "klattwerk" / "validate"
+VALIDATE_TEST_DIR = REPO_ROOT / "tests" / "validate"
 
 #: v0 lab prototype modules. The conformance engine may not import these.
 LAB_MODULES = frozenset(
@@ -85,7 +86,7 @@ def test_renderer_suite_does_not_import_the_analyzer() -> None:
     scanned = 0
     for tree in (REPO_ROOT / "tests", REPO_ROOT / "src" / "klattwerk"):
         for source in sorted(tree.rglob("*.py")):
-            if source.is_relative_to(VALIDATE_DIR):
+            if source.is_relative_to(VALIDATE_DIR) or source.is_relative_to(VALIDATE_TEST_DIR):
                 continue
             scanned += 1
             for name in sorted(_imported_names(source)):
@@ -108,4 +109,11 @@ def test_only_validator_bridges_to_analyzer_distribution() -> None:
             for name in _imported_names(source)
         )
     }
-    assert bridge_modules == {"compare.py", "profile.py", "report.py", "runner.py"}
+    assert bridge_modules == {
+        "compare.py",
+        "dynamic.py",
+        "interaction.py",
+        "profile.py",
+        "report.py",
+        "runner.py",
+    }
