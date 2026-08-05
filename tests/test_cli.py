@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from click import unstyle
 from click.testing import Result
 from typer.testing import CliRunner
 
@@ -190,7 +191,7 @@ def test_help_lists_all_commands():
 def test_serve_help_does_not_import_web():
     result = runner.invoke(app, ["serve", "--help"])
     assert result.exit_code == 0
-    assert "--port" in result.output
+    assert "--port" in unstyle(result.output)
     assert not any(name.startswith("klattwerk.web") for name in sys.modules)
 
 

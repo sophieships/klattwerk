@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 
+from .fuzz import run_fuzz, write_fuzz_summary
 from .profile import load_profile, profile_sha256
 from .runner import run_case, run_suite
 from .sweep import run_sweep
@@ -62,3 +63,24 @@ def sweep(
     """Execute a deterministic Cartesian calibration sweep."""
     summary = run_sweep(definition, output)
     print(json.dumps(summary, indent=2, sort_keys=True))
+
+
+@app.command()
+def fuzz(
+    valid_count: Annotated[int, typer.Option("--valid")] = 10000,
+    invalid_count: Annotated[int, typer.Option("--invalid")] = 10000,
+    render_count: Annotated[int, typer.Option("--render")] = 100,
+    seed: Annotated[int, typer.Option()] = 20260804,
+    output: Annotated[Path, typer.Option("--output", "-o")] = Path("fuzz-summary.json"),
+) -> None:
+    """Run the deterministic release fuzz harness at a declared size."""
+    summary = run_fuzz(
+        valid_count=valid_count,
+        invalid_count=invalid_count,
+        render_count=render_count,
+        seed=seed,
+    )
+    write_fuzz_summary(summary, output)
+    print(json.dumps(summary.to_document(), indent=2, sort_keys=True))
+    if not summary.passed:
+        raise typer.Exit(code=1)

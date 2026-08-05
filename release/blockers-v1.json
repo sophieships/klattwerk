@@ -1,0 +1,81 @@
+{
+  "blocker_registry": "klattwerk.release-blockers/v1",
+  "candidate_scope": "reference-platform MVP release candidate",
+  "blockers": [
+    {
+      "id": "RB-001",
+      "severity": "P1",
+      "status": "open",
+      "owner": "repository owner",
+      "summary": "Choose the core software licence and resolve the libsndfile distribution policy.",
+      "evidence": ["DECISIONS.md O-001", "THIRD_PARTY.md sections 3-4"],
+      "closure": "Commit LICENSE, record the owner decision, and complete the release-graph compatibility audit."
+    },
+    {
+      "id": "RB-002",
+      "severity": "P1",
+      "status": "open",
+      "owner": "release owner",
+      "summary": "Execute the metric oracle with exactly Praat 6.6.30 and retain its output.",
+      "evidence": ["tools/praat/PINNED_VERSION", "docs/PRAAT_ORACLE.md"],
+      "closure": "Attach version output, settings, WAV hashes, result JSON, and comparisons to the release evidence."
+    },
+    {
+      "id": "RB-003",
+      "severity": "P1",
+      "status": "closed",
+      "owner": "CI owner",
+      "summary": "Obtain and retain green Linux and Windows evidence in addition to the reference macOS run.",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "https://github.com/sophieships/klattwerk/actions/runs/30985103420"
+      ],
+      "closure": "Link a green three-platform workflow run for the release commit."
+    },
+    {
+      "id": "RB-004",
+      "severity": "P2",
+      "status": "open",
+      "owner": "release owner",
+      "summary": "Run the full 10,000-valid, 10,000-invalid fuzz corpus with 300 rendered cases and the planned 300-condition calibration corpus.",
+      "evidence": [".github/workflows/release-evidence.yml", "docs/reports/mvp-voice-calibration-v1.md"],
+      "closure": "Retain machine-readable summaries whose headers show the full actual cardinalities."
+    },
+    {
+      "id": "RB-005",
+      "severity": "P1",
+      "status": "open",
+      "owner": "repository owner",
+      "summary": "Complete non-author reproduction and blinded listening exercises.",
+      "evidence": ["docs/IMPLEMENTATION_PLAN.md section 4"],
+      "closure": "Record the independent operator, clean-checkout commands, results, and listening protocol."
+    },
+    {
+      "id": "RB-006",
+      "severity": "P1",
+      "status": "open",
+      "owner": "renderer owner",
+      "summary": "Meet the dynamic-render real-time-factor target of at most 0.10 on the reference platform.",
+      "evidence": ["docs/reports/mvp-dynamic-v1.md", "DECISIONS.md D-048"],
+      "closure": "Provide repeatable reference-platform measurements at or below 0.10 without weakening numeric contracts."
+    },
+    {
+      "id": "RB-007",
+      "severity": "P1",
+      "status": "open",
+      "owner": "analysis owner",
+      "summary": "Close the safe-domain observability shortfall for F5 and the high-F0 F2 edge, or explicitly narrow the MVP claim through versioned change control.",
+      "evidence": ["docs/reports/mvp-voice-calibration-v1.md", "DECISIONS.md D-046"],
+      "closure": "Publish a compliant full sweep with required strict metrics, or approve and version a narrower acceptance contract."
+    },
+    {
+      "id": "RB-008",
+      "severity": "P1",
+      "status": "open",
+      "owner": "scientific-spec owner",
+      "summary": "Confirm edition-specific page offsets for KLA80 and KK90 against the copies used.",
+      "evidence": ["DECISIONS.md O-005", "specs/reading-packet-v1.md"],
+      "closure": "Record verified page offsets in the reading packet and close O-005."
+    }
+  ]
+}
