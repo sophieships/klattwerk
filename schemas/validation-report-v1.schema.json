@@ -30,7 +30,8 @@
       "required": [
         "input_spec_sha256",
         "wav_sha256",
-        "analysis_sha256"
+        "analysis_sha256",
+        "analysis_profile_sha256"
       ],
       "description": "Content hashes of the inputs and outputs of the comparison.",
       "properties": {
@@ -53,6 +54,11 @@
           "type": "string",
           "pattern": "^[0-9a-f]{64}$",
           "description": "SHA-256 of the blind analysis.json file bytes."
+        },
+        "analysis_profile_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the canonical generic analysis profile. This proves one pinned profile was used for the corpus and prevents per-condition target steering."
         }
       }
     },

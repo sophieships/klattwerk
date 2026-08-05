@@ -625,6 +625,7 @@ def report_example() -> dict[str, Any]:
             "wav_sha256": "d" * 64,
             "manifest_sha256": "e" * 64,
             "analysis_sha256": "f" * 64,
+            "analysis_profile_sha256": "a" * 64,
         },
         "software": {
             "renderer_version": "0.1.0",

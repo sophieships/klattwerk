@@ -17,6 +17,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INDEPENDENT_DIR = REPO_ROOT / "tests" / "independent"
 MODEL_DIR = REPO_ROOT / "src" / "klattwerk" / "model"
+VALIDATE_DIR = REPO_ROOT / "src" / "klattwerk" / "validate"
 
 #: v0 lab prototype modules. The conformance engine may not import these.
 LAB_MODULES = frozenset(
@@ -76,15 +77,16 @@ def test_renderer_suite_does_not_import_the_analyzer() -> None:
 
     Cross-validation — comparing analyzer estimates against renderer targets — belongs
     to the validation gate, which runs only after analysis has finished (charter §3.2).
-    The analyzer sits in the root dev dependency group, so nothing but this test stops a
-    renderer unit test from quietly importing it; that would let a correlated defect
-    validate itself inside the unit suite, exactly what ADR-001's boundary exists to
-    prevent. Renderer source is scanned too, for the same reason.
+    The analyzer sits in the validator's runtime dependency graph, so nothing but this
+    test stops renderer code from quietly importing it. ``klattwerk.validate`` is the
+    sole deliberate bridge and is excluded; it compares only after analysis completes.
     """
     offenders: list[str] = []
     scanned = 0
     for tree in (REPO_ROOT / "tests", REPO_ROOT / "src" / "klattwerk"):
         for source in sorted(tree.rglob("*.py")):
+            if source.is_relative_to(VALIDATE_DIR):
+                continue
             scanned += 1
             for name in sorted(_imported_names(source)):
                 if name == "klattwerk_analysis" or name.startswith("klattwerk_analysis."):
@@ -94,3 +96,16 @@ def test_renderer_suite_does_not_import_the_analyzer() -> None:
         "the renderer suite must not reach into the analyzer distribution:\n"
         + "\n".join(offenders)
     )
+
+
+def test_only_validator_bridges_to_analyzer_distribution() -> None:
+    """The explicit Gate 5 package owns every renderer-side analyzer import."""
+    bridge_modules = {
+        source.relative_to(VALIDATE_DIR).as_posix()
+        for source in VALIDATE_DIR.rglob("*.py")
+        if any(
+            name == "klattwerk_analysis" or name.startswith("klattwerk_analysis.")
+            for name in _imported_names(source)
+        )
+    }
+    assert bridge_modules == {"compare.py", "profile.py", "report.py", "runner.py"}

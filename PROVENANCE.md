@@ -655,7 +655,7 @@ Recorded rather than guessed. Each must be closed before the corresponding gate.
 |---|---|---|
 | Core software licence | **Open** — repository owner decides; see `THIRD_PARTY.md` §4 | Gate 0 |
 | Reference platform, CPython build, and CPU-feature policy | **Open** — no ADR yet | Gate 0 |
-| PRNG test vectors | Not yet generated; algorithm and derivation frozen here | Gate 2 (PR 2.1) |
-| Kaiser decimator coefficient hash and design parameters | ADR-003 fixes the policy; the coefficients themselves are not yet checked in | Gate 1 (PR 1.3) |
-| Numeric tolerances for every metric | Deliberately absent — they come from Gate 5 sweeps, not from the literature | Gate 5 |
+| PRNG test vectors | Closed by `fixtures/golden/rng-vectors-v1.json` | Gate 2 (PR 2.1) |
+| Kaiser decimator coefficient hash and design parameters | Closed by `fixtures/golden/decimator/` | Gate 1 (PR 1.3) |
+| Numeric tolerances for every metric | Initial voice tolerances frozen from the Gate 5 reduced calibration; remaining profile maps close in their owning gates | Gate 5–7 |
 | Edition-specific page offsets for [KLA80] and [KK90] pinpoints | To be confirmed against the copies actually used | Gate 0 |

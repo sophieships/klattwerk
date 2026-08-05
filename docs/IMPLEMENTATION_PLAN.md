@@ -16,7 +16,7 @@ before the next branch opens.
 | PRNG | project-owned `xoshiro256**`, SHA-256 stream derivation, checked-in vectors | ADR-002 |
 | Oversampling | 8× default / 4× dev / 16× reference; Kaiser FIR decimator with hashed coefficients | ADR-003 |
 | Source tap order | pulse → shimmer → radiation → voicing gain → tilt → decimate | ADR-004 |
-| Time-varying tract | per-sample scalar reference + bounded-error 16-sample block fast path | ADR-006 |
+| Time-varying tract | per-sample scalar reference + bounded-error 8-sample block fast path | ADR-006 Amendment 1 |
 | Golden artifacts | hashes and manifests are committed; WAVs are regenerated, never committed | ADR-007 |
 
 The existing Python prototype (`src/klattwerk/{params,source,filters,synth,presets,analyze,cli,web}.py`)
@@ -48,6 +48,10 @@ by agents that have never seen each other's code, which is the strongest availab
 on correlated defects given a single-language stack (ADR-001).
 
 ## 3. The pull requests
+
+Current status: PRs 0–4 are merged on `main`; PR 5 is in progress. Gate 0's technical
+artifacts exist, but its licence and citation-confirmation owner decisions remain open and
+continue to block a public release.
 
 ### PR 0 — `pr/00-charter` (Gate 0: charter, semantics, clean-room freeze)
 
