@@ -542,20 +542,22 @@ def _resonate_block(
     -82.6 dB from the identical block schedule.
     """
     y = np.empty_like(x)
-    state = state.copy()
+    y1 = float(state[0])
+    y2 = float(state[1])
+    fused = _lfilter_fuses_multiply_add()
     for start in range(0, x.size, TIME_VARYING_BLOCK_LEN):
         stop = min(start + TIME_VARYING_BLOCK_LEN, x.size)
         mid = start + (stop - start) // 2
         a, b, c = _raw_coefficients(frequency_hz[mid], bandwidth_hz[mid], sample_rate_hz)
-        block, _ = lfilter(
-            np.array([a], dtype=np.float64),
-            np.array([1.0, -b, -c], dtype=np.float64),
-            x[start:stop],
-            zi=_lfilter_zi(float(b), float(c), state),
-        )
-        y[start:stop] = block
-        state = _final_state(block, state)
-    return y, state
+        for n in range(start, stop):
+            if fused:
+                y_n = math.fma(a, float(x[n]), math.fma(b, y1, c * y2))
+            else:
+                y_n = float(c * y2 + b * y1 + a * x[n])
+            y[n] = y_n
+            y2 = y1
+            y1 = y_n
+    return y, np.array([y1, y2], dtype=np.float64)
 
 
 def resonate_varying(
