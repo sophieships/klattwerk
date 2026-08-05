@@ -86,6 +86,6 @@ clean-room boundary, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The repository is a reference-platform MVP release candidate, not a public release.
 Release is blocked until all P1 entries in `release/blockers-v1.json` are closed, including
-the repository owner's licence choice, pinned Praat execution, required cross-platform
-evidence, dynamic performance, and independent reproduction. See
+the repository owner's licence choice, pinned Praat execution, dynamic performance, safe
+five-formant observability, and independent reproduction. Cross-platform CI is green. See
 [known limitations](docs/LIMITATIONS.md) for the claim boundary.

@@ -42,7 +42,6 @@ candidate stage, known P1 blockers include:
 
 - no repository licence selected by the owner, so a public distribution is prohibited;
 - the pinned Praat script exists but has not been executed against release artifacts;
-- Linux and Windows CI evidence must be green and retained;
 - the dynamic render path measures about 0.21 real-time factor, missing the ≤0.10 target;
 - the five-formant blind acoustic claim is not supported because F5 is not identifiable;
 - a non-author reproduction must be run.
@@ -50,6 +49,10 @@ candidate stage, known P1 blockers include:
 The full release-scale fuzz and 300-condition calibration corpus is tracked separately as
 a P2 evidence gap: the harness and dispatchable workflow exist, while the checked-in local
 evidence is deliberately labeled as reduced.
+
+Linux, macOS, and Windows now pass the full suite and deterministic repeat workflow for the
+release branch. Exact hashes remain a designated-reference-build claim; the other platforms
+prove within-build bit repeatability plus metric equivalence as required by ADR-007.
 
 These blockers do not invalidate the renderer's analytic pole/source evidence. They do
 prevent describing the repository as a released MVP or claiming stronger black-box

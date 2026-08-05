@@ -64,7 +64,11 @@ def _run_check(check: Check) -> dict[str, Any]:
 
 
 def _checks(
-    valid_count: int, invalid_count: int, render_count: int, output_dir: Path
+    valid_count: int,
+    invalid_count: int,
+    render_count: int,
+    output_dir: Path,
+    full_calibration: bool,
 ) -> tuple[Check, ...]:
     release = output_dir
     return (
@@ -117,7 +121,10 @@ def _checks(
                 str(release / "conformance"),
             ),
         ),
-        Check("calibration", ("make", "calibrate")),
+        Check(
+            "calibration-release" if full_calibration else "calibration-reduced",
+            ("make", "calibrate-release" if full_calibration else "calibrate"),
+        ),
         Check(
             "fuzz",
             (
@@ -179,11 +186,14 @@ def generate_report(
     valid_count: int,
     invalid_count: int,
     render_count: int,
+    full_calibration: bool,
     skip_checks: bool = False,
 ) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     blockers = json.loads(BLOCKERS_PATH.read_text(encoding="utf-8"))["blockers"]
-    planned_checks = _checks(valid_count, invalid_count, render_count, output_dir)
+    planned_checks = _checks(
+        valid_count, invalid_count, render_count, output_dir, full_calibration
+    )
     checks = [] if skip_checks else [_run_check(check) for check in planned_checks]
     candidate_passed = bool(checks) and all(check["status"] == "pass" for check in checks)
     open_p1 = sum(
@@ -215,6 +225,11 @@ def generate_report(
                 "invalid": invalid_count,
                 "render": render_count,
             },
+            "calibration_definition": (
+                "experiments/sweeps/mvp-voice-calibration-release-v1.json"
+                if full_calibration
+                else "experiments/sweeps/mvp-voice-calibration-v1.json"
+            ),
         },
         "checks": checks,
         "candidate_checks_passed": candidate_passed,
@@ -235,6 +250,7 @@ def main() -> None:
     parser.add_argument("--valid", type=int, default=200)
     parser.add_argument("--invalid", type=int, default=200)
     parser.add_argument("--render", type=int, default=20)
+    parser.add_argument("--full-calibration", action="store_true")
     parser.add_argument("--skip-checks", action="store_true")
     args = parser.parse_args()
     if min(args.valid, args.invalid, args.render) < 0 or args.render > args.valid:
@@ -244,6 +260,7 @@ def main() -> None:
         valid_count=args.valid,
         invalid_count=args.invalid,
         render_count=args.render,
+        full_calibration=args.full_calibration,
         skip_checks=args.skip_checks,
     )
     print(json.dumps({

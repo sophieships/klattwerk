@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import importlib.util
+import itertools
+import json
 import sys
 from pathlib import Path
 
@@ -30,3 +32,13 @@ def test_markdown_preserves_candidate_and_blocker_state() -> None:
     assert "Public release ready: **false**" in rendered
     assert "RB-001 (P1)" in rendered
     assert "RB-999" not in rendered
+
+
+def test_release_calibration_definition_has_exactly_300_cases() -> None:
+    definition = json.loads(
+        (RUNNER.parents[1] / "experiments/sweeps/mvp-voice-calibration-release-v1.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    combinations = itertools.product(*definition["axes"].values())
+    assert sum(1 for _ in combinations) == 300

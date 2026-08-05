@@ -187,7 +187,7 @@ therefore reaches a *reference-platform* release candidate, not a released MVP. 
 following Definition-of-Done items cannot be closed here and are tracked as open blockers:
 
 - external Praat/KlattGrid differential comparison (P1 — scripts written, never executed);
-- Linux and Windows CI evidence (P1 — workflows written, only macOS runs);
+- Linux and Windows CI evidence (**closed** by the green three-platform Gate 8 run);
 - the full 10,000-render fuzz and 300-condition release corpus at release scale
   (P2 — the harness runs them; this session runs a documented reduced sample);
 - non-author reproduction and blinded listening exercises (P1 — require a second person).
@@ -211,5 +211,6 @@ Implemented commits on `pr/07-release`:
 The consolidated reference-platform run at `0735222` passes lint, 1,363 tests (plus one
 intentional skip), 71 repeated deterministic artifact tests, both package builds, clean
 wheel installation/CLI smoke, one end-to-end blind conformance case, the 18-condition
-reduced calibration, and the declared reduced fuzz corpus. It reports seven open P1
-blockers and therefore states `public_release_ready: false`.
+reduced calibration, and the declared reduced fuzz corpus. The subsequent three-platform
+workflow closes the Linux/Windows evidence item. Six P1 blockers remain, so the candidate
+still states `public_release_ready: false`.

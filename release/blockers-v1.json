@@ -23,10 +23,13 @@
     {
       "id": "RB-003",
       "severity": "P1",
-      "status": "open",
+      "status": "closed",
       "owner": "CI owner",
       "summary": "Obtain and retain green Linux and Windows evidence in addition to the reference macOS run.",
-      "evidence": [".github/workflows/ci.yml"],
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "https://github.com/sophieships/klattwerk/actions/runs/30985103420"
+      ],
       "closure": "Link a green three-platform workflow run for the release commit."
     },
     {

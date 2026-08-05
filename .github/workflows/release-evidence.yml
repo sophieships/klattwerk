@@ -36,6 +36,7 @@ jobs:
           VALID_CASES=${{ inputs.valid_cases }}
           INVALID_CASES=${{ inputs.invalid_cases }}
           RENDER_CASES=300
+          FULL_CALIBRATION=1
       - name: Archive evidence
         uses: actions/upload-artifact@v7.0.1
         with:
