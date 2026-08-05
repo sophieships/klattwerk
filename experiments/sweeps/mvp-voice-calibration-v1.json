@@ -1,0 +1,10 @@
+{
+  "sweep_id": "mvp-voice-calibration-v1-reduced-reference-platform",
+  "profile_id": "mvp-voice-safe-v1",
+  "base_fixture": "../../fixtures/voices/v-a-high-f0-210hz-48k.yaml",
+  "axes": {
+    "/render/sample_rate_hz": [44100, 48000],
+    "/source/f0_hz/points/0/1": [75.0, 120.0, 210.0],
+    "/source/open_quotient/points/0/1": [0.35, 0.55, 0.75]
+  }
+}

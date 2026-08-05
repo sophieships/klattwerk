@@ -99,13 +99,14 @@ def markdown_report(report: dict[str, Any], title: str) -> str:
         "|---|---:|---:|---:|---|",
     ]
     for item in report["results"]:
+
         def shown(value: object) -> str:
             return "—" if value is None else f"{float(value):.6g}"
+
         target = shown(item["target"])
         estimate = shown(item["estimate"])
         error = shown(item["error"])
         lines.append(
-            f"| `{item['metric']}` | {target} | {estimate} | {error} |"
-            f" **{item['status']}** |"
+            f"| `{item['metric']}` | {target} | {estimate} | {error} | **{item['status']}** |"
         )
     return "\n".join(lines) + "\n"

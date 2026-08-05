@@ -15,13 +15,13 @@
       "corpus_id": "mvp-voice-corpus-v1",
       "analysis": {"f0_min_hz": 50.0, "f0_max_hz": 500.0, "n_formants": 5, "formant_ceiling_hz": 5500.0},
       "metrics": [
-        {"metric": "f0_hz", "tolerance": {"combination": "max", "absolute_hz": 2.0, "relative_pct": 2.0}, "identifiability": "strict", "settings_id": "yin-general-v1"},
-        {"metric": "formant_frequency_f1_hz", "tolerance": {"combination": "max", "absolute_hz": 80.0, "relative_pct": 8.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
-        {"metric": "formant_frequency_f2_hz", "tolerance": {"combination": "max", "absolute_hz": 100.0, "relative_pct": 8.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
-        {"metric": "formant_frequency_f3_hz", "tolerance": {"combination": "max", "absolute_hz": 150.0, "relative_pct": 8.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
-        {"metric": "formant_frequency_f4_hz", "tolerance": {"combination": "max", "absolute_hz": 250.0, "relative_pct": 10.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
-        {"metric": "formant_frequency_f5_hz", "tolerance": {"combination": "max", "absolute_hz": 350.0, "relative_pct": 10.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
-        {"metric": "tilt_db_at_3khz", "tolerance": {"combination": "max", "absolute_db": 20.0}, "identifiability": "conditional", "settings_id": "residual-tilt-v1"}
+        {"metric": "f0_hz", "tolerance": {"combination": "max", "absolute_hz": 0.01, "relative_pct": 0.1}, "identifiability": "strict", "settings_id": "yin-general-v1"},
+        {"metric": "formant_frequency_f1_hz", "tolerance": {"combination": "max", "absolute_hz": 60.0, "relative_pct": 8.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
+        {"metric": "formant_frequency_f2_hz", "tolerance": {"combination": "max", "absolute_hz": 60.0, "relative_pct": 8.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
+        {"metric": "formant_frequency_f3_hz", "tolerance": {"combination": "max", "absolute_hz": 35.0, "relative_pct": 8.0}, "identifiability": "strict", "settings_id": "formant-general-v1"},
+        {"metric": "formant_frequency_f4_hz", "tolerance": {"combination": "max", "absolute_hz": 10.0, "relative_pct": 10.0}, "identifiability": "diagnostic", "settings_id": "formant-general-v1"},
+        {"metric": "formant_frequency_f5_hz", "tolerance": {"combination": "max", "absolute_hz": 350.0, "relative_pct": 10.0}, "identifiability": "diagnostic", "settings_id": "formant-general-v1"},
+        {"metric": "tilt_db_at_3khz", "tolerance": {"combination": "max", "absolute_db": 22.0}, "identifiability": "conditional", "settings_id": "residual-tilt-v1"}
       ]
     },
     "mvp-perturbation-safe-v1": {

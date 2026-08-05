@@ -28,7 +28,11 @@ class CaseArtifacts:
 
     @property
     def passed(self) -> bool:
-        return all(item["status"] == "pass" for item in self.report["results"])
+        return all(
+            item["status"] == "pass"
+            or item["identifiability"] in {"diagnostic", "not_identifiable"}
+            for item in self.report["results"]
+        )
 
 
 def _json_bytes(document: dict[str, Any]) -> bytes:

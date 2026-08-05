@@ -10,6 +10,7 @@ import typer
 
 from .profile import load_profile, profile_sha256
 from .runner import run_case, run_suite
+from .sweep import run_sweep
 
 app = typer.Typer(
     name="klattwerk-validate",
@@ -51,3 +52,13 @@ def suite(
     print(json.dumps(summary, indent=2, sort_keys=True))
     if summary["failed_cases"]:
         raise typer.Exit(code=1)
+
+
+@app.command()
+def sweep(
+    definition: Annotated[Path, typer.Argument(help="JSON sweep definition.")],
+    output: Annotated[Path, typer.Option("--output", "-o")] = Path("validation-sweep"),
+) -> None:
+    """Execute a deterministic Cartesian calibration sweep."""
+    summary = run_sweep(definition, output)
+    print(json.dumps(summary, indent=2, sort_keys=True))

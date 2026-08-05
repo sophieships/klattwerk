@@ -277,6 +277,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "jsonschema" },
+    { name = "klattwerk-analysis" },
     { name = "numpy" },
     { name = "pyyaml" },
     { name = "rich" },
@@ -289,7 +290,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx" },
-    { name = "klattwerk-analysis" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "ruff" },
@@ -299,6 +299,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.111" },
     { name = "jsonschema", specifier = ">=4.22" },
+    { name = "klattwerk-analysis", editable = "python/klattwerk-analysis" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rich", specifier = ">=13.7" },
@@ -311,7 +312,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx", specifier = ">=0.27" },
-    { name = "klattwerk-analysis", editable = "python/klattwerk-analysis" },
     { name = "pytest", specifier = ">=8.2" },
     { name = "pytest-xdist", specifier = ">=3.6" },
     { name = "ruff", specifier = ">=0.5" },
