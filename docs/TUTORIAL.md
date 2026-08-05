@@ -9,7 +9,7 @@ Copy a checked-in safe fixture so the example does not depend on undocumented de
 
 ```bash
 mkdir -p out/tutorial
-cp fixtures/voices/v-u-low-oq-035-48k.yaml out/tutorial/voice.yaml
+cp fixtures/voices/v-a-minimal-constant-48k.yaml out/tutorial/voice.yaml
 ```
 
 A voice document has three required sections: render settings, the excitation source, and

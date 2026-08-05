@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -17,6 +18,13 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "out" / "release"
 BLOCKERS_PATH = ROOT / "release" / "blockers-v1.json"
+DETERMINISTIC_ENV = {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +45,13 @@ def _git(*args: str) -> str:
 
 def _run_check(check: Check) -> dict[str, Any]:
     started = time.monotonic()
-    completed = subprocess.run(check.command, cwd=ROOT, capture_output=True, text=True)
+    completed = subprocess.run(
+        check.command,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        env={**os.environ, **DETERMINISTIC_ENV},
+    )
     output = (completed.stdout + completed.stderr).strip().splitlines()
     return {
         "id": check.check_id,
@@ -86,13 +100,17 @@ def _checks(
             ("uv", "build", "--all-packages", "--out-dir", str(release / "dist")),
         ),
         Check(
+            "package-smoke",
+            ("uv", "run", "python", "tools/package_smoke.py", str(release / "dist")),
+        ),
+        Check(
             "conformance",
             (
                 "uv",
                 "run",
                 "klattwerk-validate",
                 "case",
-                "fixtures/voices/v-u-low-oq-035-48k.yaml",
+                "fixtures/voices/v-a-minimal-constant-48k.yaml",
                 "--profile",
                 "mvp-voice-safe-v1",
                 "--output",

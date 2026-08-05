@@ -38,12 +38,12 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 uv sync
 
 # Validate and render a versioned conformance fixture.
-uv run klattwerk-render check fixtures/voices/v-u-low-oq-035-48k.yaml
-uv run klattwerk-render render fixtures/voices/v-u-low-oq-035-48k.yaml \
+uv run klattwerk-render check fixtures/voices/v-a-minimal-constant-48k.yaml
+uv run klattwerk-render render fixtures/voices/v-a-minimal-constant-48k.yaml \
   --output out/voice.wav
 
 # Render, blindly analyze, compare, and write JSON + Markdown evidence.
-uv run klattwerk-validate case fixtures/voices/v-u-low-oq-035-48k.yaml \
+uv run klattwerk-validate case fixtures/voices/v-a-minimal-constant-48k.yaml \
   --profile mvp-voice-safe-v1 --output out/conformance
 
 # Run the audible lab and its browser control room.
