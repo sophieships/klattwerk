@@ -49,7 +49,7 @@ on correlated defects given a single-language stack (ADR-001).
 
 ## 3. The pull requests
 
-Current status: PRs 0–4 are merged on `main`; PR 5 is in progress. Gate 0's technical
+Current status: PRs 0–5 are merged on `main`; PR 6 is in progress. Gate 0's technical
 artifacts exist, but its licence and citation-confirmation owner decisions remain open and
 continue to block a public release.
 
