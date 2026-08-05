@@ -1,4 +1,8 @@
-.PHONY: sync test test-serial lint serve demo conformance calibrate
+.PHONY: sync test test-serial lint serve demo conformance calibrate release-report
+
+VALID_CASES ?= 200
+INVALID_CASES ?= 200
+RENDER_CASES ?= 20
 
 sync:
 	uv sync
@@ -23,3 +27,6 @@ conformance:
 
 calibrate:
 	uv run klattwerk-validate sweep experiments/sweeps/mvp-voice-calibration-v1.json -o out/calibration/mvp-voice-v1
+
+release-report:
+	uv run python tools/generate_release_report.py --valid $(VALID_CASES) --invalid $(INVALID_CASES) --render $(RENDER_CASES)

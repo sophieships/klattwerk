@@ -40,7 +40,14 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v9
       - run: uv python install 3.14
-      - run: uv build --all-packages
+      - run: uv build --all-packages --out-dir dist
+      - name: Install wheel set and smoke-test entry points
+        run: |
+          uv venv out/package-smoke
+          uv pip install --python out/package-smoke/bin/python dist/*.whl
+          out/package-smoke/bin/klattwerk-render --help
+          out/package-smoke/bin/klattwerk-analyze --help
+          out/package-smoke/bin/klattwerk-validate --help
       - name: Archive distributions
         uses: actions/upload-artifact@v7
         with:
