@@ -188,8 +188,8 @@ following Definition-of-Done items cannot be closed here and are tracked as open
 
 - external Praat/KlattGrid differential comparison (P1 — scripts written, never executed);
 - Linux and Windows CI evidence (**closed** by the green three-platform Gate 8 run);
-- the full 10,000-render fuzz and 300-condition release corpus at release scale
-  (P2 — the harness runs them; this session runs a documented reduced sample);
+- the full 10,000/10,000 fuzz and 300-condition release corpus (**closed** by Gate 8
+  workflow run 30986320669, with every failed/inconclusive condition retained);
 - non-author reproduction and blinded listening exercises (P1 — require a second person).
 
 Sweep sizes actually executed are recorded in each report's header. A reduced sweep is
@@ -214,3 +214,8 @@ wheel installation/CLI smoke, one end-to-end blind conformance case, the 18-cond
 reduced calibration, and the declared reduced fuzz corpus. The subsequent three-platform
 workflow closes the Linux/Windows evidence item. Six P1 blockers remain, so the candidate
 still states `public_release_ready: false`.
+
+The post-merge release workflow then executed the full 10,000-valid / 10,000-invalid fuzz
+corpus with 300 renders and all 300 acoustic calibration conditions. The artifact contains
+the complete 300-case map; 114 cases retain at least one strict fail/inconclusive, so this
+closes the P2 execution/evidence item but reinforces rather than closes RB-007.
