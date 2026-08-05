@@ -26,8 +26,8 @@ jobs:
   release-evidence:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v9
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v9.0.0
       - run: uv python install 3.14
       - run: uv sync --locked
       - name: Regenerate consolidated release report
@@ -37,7 +37,7 @@ jobs:
           INVALID_CASES=${{ inputs.invalid_cases }}
           RENDER_CASES=300
       - name: Archive evidence
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.1
         with:
           name: release-evidence
           path: out/
