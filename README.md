@@ -1,106 +1,91 @@
 # klattwerk
 
-A modern Klatt-style parametric voice synthesizer with analysis-by-synthesis
-validation.
+klattwerk is a clean-room, deterministic Klatt-style voice renderer with an independent
+analysis and conformance system. Give it a versioned description of pitch, five formants,
+voice-source shape, noise, jitter, shimmer, flutter, and trajectories; it produces audio,
+a provenance-rich manifest, blind acoustic measurements, and pass/fail/inconclusive
+evidence.
 
-klattwerk is a clean-room Python implementation of Dennis Klatt's cascade
-formant synthesizer (Klatt 1980, *JASA*; Klatt & Klatt 1990) — the design that
-became DECtalk. You describe a voice as parameters: fundamental frequency, five
-formant frequencies and bandwidths, open quotient, spectral tilt, aspiration,
-jitter, shimmer, flutter. klattwerk renders it as audio, and then — this is the
-point — measures its own output with an independent analysis module and proves
-the render hit its targets.
+The MVP is a **parametric sonorant-voice renderer and scientific test harness**. It is not
+text-to-speech, a DECtalk clone, a naturalness model, or a clinical instrument.
 
-## Why it exists
+## What the MVP accomplishes
 
-- **Audible voice targets.** A morph track renders a sustained vowel whose
-  voice identity sweeps continuously from one profile to another (masc → fem,
-  creaky → breathy, anything → the androgynous middle). For voice training,
-  hearing a target beats reading a number off a meter.
-- **Ground-truth stimuli.** Every render comes from known parameters, so
-  klattwerk doubles as a stimulus generator for testing acoustic measurement
-  tools: synthetic voices with known F0, formants, tilt, and perturbation.
-- **Falsifiable DSP.** `analyze.py` (NCCF pitch, LPC formants, HNR, spectral
-  balance) is firewalled from the synthesis modules — it never imports them, so
-  a shared bug cannot validate itself. The test suite renders the voice grid
-  and asserts the measurements land.
+```text
+voice YAML/JSON -> validate -> deterministic render + manifest
+                                     |
+                                     v
+                              exported float32 WAV
+                                     |
+                                     v
+                       independent target-blind analyzer
+                                     |
+                                     v
+                     JSON + Markdown conformance evidence
+```
+
+The renderer and analyzer are separate packages. The analyzer receives only the exported
+WAV and one corpus-wide generic profile; it never imports renderer code or sees target
+values while estimating. Exact DSP/source tests prove what was generated, while blind
+analysis reports what is acoustically recoverable. Those are different claims and the
+reports preserve the distinction.
 
 ## Quickstart
 
-```sh
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
 uv sync
-uv run klattwerk demo          # render the listening suite into demos/
-uv run klattwerk serve         # web control room at http://127.0.0.1:8641
-uv run klattwerk validate      # prove the engine hits its targets
+
+# Validate and render a versioned conformance fixture.
+uv run klattwerk-render check fixtures/voices/v-u-low-oq-035-48k.yaml
+uv run klattwerk-render render fixtures/voices/v-u-low-oq-035-48k.yaml \
+  --output out/voice.wav
+
+# Render, blindly analyze, compare, and write JSON + Markdown evidence.
+uv run klattwerk-validate case fixtures/voices/v-u-low-oq-035-48k.yaml \
+  --profile mvp-voice-safe-v1 --output out/conformance
+
+# Run the audible lab and its browser control room.
+make demo
+make serve  # http://127.0.0.1:8641
 ```
 
-`klattwerk validate` renders masc/fem × /ɑ i u/ and measures the output with
-the independent referee. Shipped results (0.8 s, seed 0):
+Start with [the tutorial](docs/TUTORIAL.md), then use the
+[parameter glossary](docs/PARAMETERS.md) and [known limitations](docs/LIMITATIONS.md).
 
-| Cell   | F0 err | F1 err | F2 err | F3 err |
-|--------|-------:|-------:|-------:|-------:|
-| masc ɑ | +0.5%  | +3.3%  | −0.6%  | +0.4%  |
-| masc i | +0.5%  | +8.8%¹ | +0.4%  | −0.9%  |
-| masc u | +0.5%  | +10.0%¹| +1.4%  | +0.6%  |
-| fem ɑ  | +0.5%  | −3.7%  | −0.9%  | −0.1%  |
-| fem i  | +0.4%  | +0.5%  | +2.1%  | +0.9%  |
-| fem u  | +0.5%  | −2.9%  | −2.3%  | +0.1%  |
+## Reproducible validation
 
-¹ Known LPC bias on low-F1/high-rolloff cells (documented in `docs/SPEC.md`);
-the synthesis envelope itself peaks at the target.
-
-## CLI
-
-```sh
-uv run klattwerk vowel a --voice fem                  # one vowel, one voice
-uv run klattwerk glide i a u --voice masc             # vowel-space glide
-uv run klattwerk morph masc fem --vowel a             # the headline: voice morph
-uv run klattwerk morph masc androgynous --vowel a     # voice-training target
-uv run klattwerk render track.json                    # arbitrary ParamTrack JSON
-uv run klattwerk info                                 # voices and vowel tables
+```bash
+make conformance       # one end-to-end target-blind case
+make calibrate         # checked-in 18-condition reference-platform sweep
+make release-report    # canonical checks plus consolidated release evidence
 ```
 
-## Python API
+The first frozen reduced calibration passes F0 and F1–F3 over most of its declared range.
+F4/F5 remain diagnostic, high-F0 F2 has sparse-harmonic ambiguity, and the dynamic
+performance target is not met. The exact results are in
+[the calibration report](docs/reports/mvp-voice-calibration-v1.md) and
+[the dynamic report](docs/reports/mvp-dynamic-v1.md); unresolved release blockers are not
+described as passes.
 
-```python
-import klattwerk as kw
+## Packages and commands
 
-x = kw.synthesize(kw.vowel_track(kw.PROFILES["fem"], "a", 0.8))
-kw.write_wav("fem_a.wav", x, 44100)
+| Layer | Command | Responsibility |
+|---|---|---|
+| audible lab | `klattwerk` | presets, glides, morphs, demo suite, control room |
+| conformance renderer | `klattwerk-render` | check, canonicalize, render WAV + manifest |
+| independent analyzer | `klattwerk-analyze` | estimate metrics from audio without targets |
+| validator | `klattwerk-validate` | compare estimates, run suites/sweeps/fuzz, write evidence |
 
-morph = kw.morph_track(kw.PROFILES["masc"], kw.PROFILES["fem"], "a", 4.0)
-kw.write_wav("morph.wav", kw.synthesize(morph), 44100)
+The stable model contract is [specs/model-v1.md](specs/model-v1.md); architecture and
+module contracts are in [docs/SPEC.md](docs/SPEC.md). Contribution rules, including the
+clean-room boundary, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-print(kw.measure_f0(x, 44100), kw.measure_formants(x, 44100))
-```
+## Current release status
 
-## Architecture
-
-```
-params.py    frozen parameter model: ParamTrack curves, VoiceProfile, SynthConfig
-source.py    KLGLOTT88 glottal pulses — OQ, spectral tilt, flutter, jitter,
-             shimmer, aspiration noise; deterministic per seed
-filters.py   Klatt cascade resonators F1–F5 with frame-varying coefficients and
-             carried state; first-difference radiation
-synth.py     the pipeline: source → cascade → radiation → gain
-analyze.py   the independent referee: NCCF pitch, Burg/Levinson LPC formants,
-             HNR, alpha ratio — never imports the synthesis side
-presets.py   five voices (masc, fem, breathy_fem, creaky_masc, androgynous),
-             Hillenbrand (1995) vowel targets, vowel/glide/morph builders
-cli.py       typer CLI: vowel, glide, morph, render, demo, validate, info, serve
-web/         FastAPI control room: sliders, morph mode, live render + measured
-             readout
-```
-
-Design details and module contracts: `docs/SPEC.md`.
-
-## Roadmap
-
-- **vocal-analyzer integration** — measure a real voice there, render it here
-  with resonance/pitch shifted: an audible training target from your own voice.
-- Parallel branch + frication source for fricatives and stops; nasal pole/zero.
-- LF glottal model as an alternative source; anti-aliased pulse synthesis.
-- KlattGrid (Praat) import/export for cross-checking against the reference
-  implementation.
-- Formant estimation upgrades in the referee (weighted LPC to kill the low-F1
-  bias) and a Praat cross-validation harness.
+The repository is a reference-platform MVP release candidate, not a public release.
+Release is blocked until all P1 entries in `release/blockers-v1.json` are closed, including
+the repository owner's licence choice, pinned Praat execution, required cross-platform
+evidence, dynamic performance, and independent reproduction. See
+[known limitations](docs/LIMITATIONS.md) for the claim boundary.
