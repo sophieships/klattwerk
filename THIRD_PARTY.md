@@ -52,7 +52,7 @@ reverted, not debated.
 Versions are those resolved in `uv.lock` on 2026-08-02. Licence identifiers are read from
 installed package metadata; where metadata gives only a classifier, that is shown.
 
-### 2.1 Release graph — `klattwerk` (renderer, lab, spec/validate CLIs)
+### 2.1 Core release graph — `klattwerk` (renderer and spec CLI)
 
 | Package | Resolved | Licence | Role |
 |---|---|---|---|
@@ -63,16 +63,19 @@ installed package metadata; where metadata gives only a classifier, that is show
 | `rich` | 15.0.0 | MIT | Terminal output |
 | `jsonschema` | 4.26.0 | MIT | `klattwerk.voice/v1` and report-schema validation |
 | `pyyaml` | 6.0.3 | MIT | YAML authoring input; JSON remains the canonical form |
-| `fastapi` | 0.141.1 | MIT | Control room only (prototype lab) — not in the conformance path |
-| `uvicorn` | 0.52.1 | BSD-3-Clause | Control room only — not in the conformance path |
 
-`fastapi` and `uvicorn` serve the audible lab (`make serve`). Nothing in the conformance
-renderer, analyzer, or validation stack imports them. They are candidates for demotion to
-an optional extra so that a conformance-only install does not carry a web server; that is
-a `pyproject.toml` change and therefore a coordinator decision, not one this document can
-make.
+### 2.2 Optional release graphs
 
-### 2.2 Release graph — `klattwerk-analysis` (target-blind analyzer)
+| Extra | Package | Resolved | Licence | Role |
+|---|---|---|---|---|
+| `lab` | `fastapi` | 0.141.1 | MIT | Browser control room only |
+| `lab` | `uvicorn` | 0.52.1 | BSD-3-Clause | Control-room ASGI server |
+| `validate` | `klattwerk-analysis` | workspace | MIT | Target-blind analyzer and conformance tools |
+
+The core renderer imports none of these packages. The `all` extra is the union of `lab`
+and `validate`.
+
+### 2.3 Release graph — `klattwerk-analysis` (target-blind analyzer)
 
 | Package | Resolved | Licence | Role |
 |---|---|---|---|
@@ -92,7 +95,7 @@ entire point of the package.
 **The analyzer must never depend on `klattwerk`.** This is enforced by an import-boundary
 test, not by this paragraph.
 
-### 2.3 Development graph
+### 2.4 Development graph
 
 | Package | Resolved | Licence | Role |
 |---|---|---|---|
@@ -103,7 +106,7 @@ test, not by this paragraph.
 | `hatchling` | build-time | MIT | Build backend for both distributions |
 | `uv` | external tool | MIT OR Apache-2.0 | Environment and lock management; not a package dependency |
 
-### 2.4 Notable transitive dependencies
+### 2.5 Notable transitive dependencies
 
 All permissive. Listed because P1 applies transitively and "we only added `typer`" is not
 a defence.

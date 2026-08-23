@@ -12,7 +12,7 @@ from klattwerk.presets import (
 from klattwerk.synth import synthesize
 from klattwerk.util import write_wav
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "PROFILES",
