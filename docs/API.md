@@ -10,6 +10,17 @@ the renderer. Names listed in `klattwerk.__all__` are stable public API:
 - lightweight measurements: `alpha_ratio`, `hnr`, `measure_f0`, `measure_formants`;
 - package identity: `__version__`.
 
+## Install the private Git release
+
+The repository is private and version 0.2.0 is not published to PyPI. Authorized
+consumers can pin the immutable tag using their existing GitHub credentials:
+
+```bash
+uv add "klattwerk @ git+https://github.com/sophieships/klattwerk.git@v0.2.0"
+```
+
+Do not embed a personal token in the dependency URL or commit credentials to a lockfile.
+
 The supported conformance path is:
 
 - `klattwerk.spec.loader.load_voice_spec` for loading a versioned voice document;
