@@ -51,14 +51,22 @@ make demo
 make serve  # http://127.0.0.1:8641
 ```
 
-For a regular library install, choose only the capabilities you need:
+Version 0.2.0 is a library release for authorized downstream consumers. It is distributed
+from this private repository—not PyPI—so install the immutable Git tag with existing
+GitHub credentials:
 
 ```bash
-pip install klattwerk              # renderer, presets, and klattwerk-render
-pip install 'klattwerk[lab]'       # browser control room
-pip install 'klattwerk[validate]'  # independent analysis and conformance tools
-pip install 'klattwerk[all]'       # both optional layers
+uv add "klattwerk @ git+https://github.com/sophieships/klattwerk.git@v0.2.0"
 ```
+
+Choose only the capability graph you need when constructing an install:
+
+| Selector | Includes |
+|---|---|
+| `klattwerk` | renderer, presets, and `klattwerk-render` |
+| `klattwerk[lab]` | core plus the browser control room |
+| `klattwerk[validate]` | core plus independent analysis and conformance tools |
+| `klattwerk[all]` | every optional runtime surface |
 
 Start with [the tutorial](docs/TUTORIAL.md), then use the
 [parameter glossary](docs/PARAMETERS.md), [library API](docs/API.md), and
@@ -95,6 +103,8 @@ clean-room boundary, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Current release status
 
 The repository is a reference-platform MVP release candidate, not a public release.
+The private `v0.2.0` tag freezes the downstream library API; it does not assert that the
+renderer has met the still-open MVP conformance claims.
 Release is blocked until all P1 entries in `release/blockers-v1.json` are closed, including
 pinned Praat execution, dynamic performance, safe five-formant observability, and independent
 reproduction. Cross-platform CI is green. See
