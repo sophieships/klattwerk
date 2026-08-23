@@ -3,6 +3,8 @@ name = "klattwerk"
 version = "0.1.0"
 description = "A modern Klatt-style parametric voice synthesizer with analysis-by-synthesis validation"
 readme = "README.md"
+license = { file = "LICENSE" }
+classifiers = ["License :: OSI Approved :: MIT License"]
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=1.26",

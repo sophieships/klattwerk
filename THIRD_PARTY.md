@@ -129,7 +129,7 @@ No action required, recorded so the next audit does not have to rediscover it.
 
 ## 3. Bundled native code: libsndfile inside `soundfile`
 
-**This is the one item in the inventory that needs a decision rather than a note.**
+**Decision: accepted under D-054.**
 
 `soundfile` is BSD-3-Clause Python code, but its binary wheels bundle **libsndfile**, which
 is **LGPL-2.1-or-later**. The shipped library and its licence text are present in the
@@ -140,7 +140,7 @@ installed environment:
 .venv/lib/python3.14/site-packages/_soundfile_data/COPYING   # GNU LGPL v2.1
 ```
 
-Consequences to weigh, not to assume away:
+Distribution consequences:
 
 - LGPL obligations attach to distribution of the library, and `soundfile` loads it
   dynamically via `cffi` — the arrangement copyleft-wise that is normally unproblematic
@@ -155,35 +155,31 @@ Consequences to weigh, not to assume away:
   module plus `numpy` covers read and write for the formats in scope. Removing `soundfile`
   is a real option, not a hypothetical one.
 
-**Action required (blocked on O-001):** once the project licence is chosen, the repository
-owner records one of — (a) accept dynamic linking and add the LGPL notice to distributed
-artifacts; (b) replace `soundfile` with a stdlib-based WAV reader/writer; (c) keep
-`soundfile` for the lab and make the conformance path stdlib-only. Record the outcome in
-`DECISIONS.md`.
+The owner selected option (a): keep the dynamically linked libsndfile dependency. MIT is
+compatible with this arrangement because the project and libsndfile remain separately
+licensed. Any distribution that bundles a `soundfile` wheel, environment, container, or
+frozen binary must retain libsndfile's LGPL-2.1-or-later notice and the user's ability to
+replace/relink the library. PyPI wheels for klattwerk itself do not embed libsndfile; the
+obligation is carried by the separately installed `soundfile` distribution. This decision
+is D-054 and closes RB-001.
 
 ---
 
-## 4. Project licence — OPEN
+## 4. Project licence — MIT
 
-**The project licence has not been selected. This document deliberately does not choose
-one.**
+The owner selected the MIT License on 2026-08-21 (D-054). It applies to both the
+`klattwerk` and `klattwerk-analysis` distributions; each built artifact carries the licence
+text and declares the MIT classifier.
 
-It is tracked as open Gate 0 item **O-001** in `DECISIONS.md`, owned by the repository
-owner. Until it is settled:
+The release graph in §2 is compatible with MIT:
 
-- §1 P1 cannot actually be evaluated. "Incompatible with the project licence" has no
-  referent yet, so every dependency in §2 is provisionally accepted on the weaker basis
-  that it is OSI-approved and permissive (with the two exceptions called out in §3 and
-  §2.4).
-- The §3 libsndfile decision cannot be made — its answer differs under a permissive
-  licence, a weak-copyleft licence, and a strong-copyleft licence.
-- `LICENSE` cannot be written, and the Gate 0 check-in artifact list (spec §9, Gate 0)
-  cannot be completed.
-- The release-artifact set has no licence and notice files, so no public release is
-  possible regardless of technical readiness.
+- permissive runtime and development dependencies impose notice/attribution obligations
+  but no incompatible relicensing requirement;
+- development-only MPL-2.0 `certifi` is unmodified and outside shipped runtime artifacts;
+- dynamically linked LGPL-2.1-or-later libsndfile remains separately licensed under the
+  recorded §3 distribution policy.
 
-Nothing else in Gate 0 is blocked on this, so work proceeds — but Gate 0 does not close
-with O-001 open.
+O-001 and RB-001 are closed. Other release blockers remain independent of the licence.
 
 ---
 

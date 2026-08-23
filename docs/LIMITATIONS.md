@@ -40,7 +40,6 @@ convenience interfaces are not themselves the conformance renderer.
 The machine-readable authority is `release/blockers-v1.json`. At the reference-platform
 candidate stage, known P1 blockers include:
 
-- no repository licence selected by the owner, so a public distribution is prohibited;
 - the pinned Praat script exists but has not been executed against release artifacts;
 - the dynamic render path measures about 0.21 real-time factor, missing the ≤0.10 target;
 - the five-formant blind acoustic claim is not supported because F5 is not identifiable;
