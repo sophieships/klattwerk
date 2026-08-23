@@ -32,7 +32,7 @@ reports preserve the distinction.
 
 ## Quickstart
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
@@ -49,6 +49,15 @@ uv run klattwerk-validate case fixtures/voices/v-a-minimal-constant-48k.yaml \
 # Run the audible lab and its browser control room.
 make demo
 make serve  # http://127.0.0.1:8641
+```
+
+For a regular library install, choose only the capabilities you need:
+
+```bash
+pip install klattwerk              # renderer, presets, and klattwerk-render
+pip install 'klattwerk[lab]'       # browser control room
+pip install 'klattwerk[validate]'  # independent analysis and conformance tools
+pip install 'klattwerk[all]'       # both optional layers
 ```
 
 Start with [the tutorial](docs/TUTORIAL.md), then use the

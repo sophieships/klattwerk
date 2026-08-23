@@ -28,11 +28,24 @@ jobs:
         with:
           enable-cache: true
       - run: uv python install 3.14.2
-      - run: uv sync --locked
+      # Exact artifact hashes are intentionally pinned to the Python 3.14.2 reference build.
+      - run: uv sync --locked --all-extras
       - run: uv run ruff check src tests python/klattwerk-analysis/src python/klattwerk-analysis/tests
       - run: uv run pytest -q -n auto
       - name: Repeat deterministic artifact checks
         run: uv run pytest -q tests/model/test_golden_renders.py tests/model/test_rng.py tests/model/test_resample.py
+
+  python-311:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          enable-cache: true
+      - run: uv python install 3.11
+      - run: uv sync --locked --all-extras --python 3.11
+      - run: uv run --python 3.11 ruff check src tests python/klattwerk-analysis/src python/klattwerk-analysis/tests
+      - run: uv run --python 3.11 pytest -q -n auto
 
   package:
     runs-on: ubuntu-latest

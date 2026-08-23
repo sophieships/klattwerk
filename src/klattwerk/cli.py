@@ -48,6 +48,16 @@ _LOW_F1_CELLS = {("masc", "i"), ("masc", "u"), ("fem", "u")}
 _GRID_PROFILES = ("masc", "fem")
 _GRID_VOWELS = ("a", "i", "u")
 
+
+def _require_lab_extra() -> None:
+    """Exit with an actionable hint when the optional web lab is unavailable."""
+    try:
+        import fastapi  # noqa: F401
+        import uvicorn  # noqa: F401
+    except ImportError as exc:
+        typer.echo("The control room requires: pip install 'klattwerk[lab]'", err=True)
+        raise typer.Exit(code=1) from exc
+
 VoiceOption = Annotated[
     str, typer.Option("--voice", help="Voice profile name; see 'klattwerk info'.")
 ]
@@ -439,6 +449,7 @@ def serve(
     ] = False,
 ) -> None:
     """Start the web control room (FastAPI served by uvicorn)."""
+    _require_lab_extra()
     import uvicorn
 
     if reload:

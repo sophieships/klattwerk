@@ -6,7 +6,7 @@ RENDER_CASES ?= 20
 FULL_CALIBRATION ?= 0
 
 sync:
-	uv sync
+	uv sync --all-extras
 
 test:
 	uv run pytest -q -n auto

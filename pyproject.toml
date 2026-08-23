@@ -1,23 +1,25 @@
 [project]
 name = "klattwerk"
-version = "0.1.0"
+version = "0.2.0"
 description = "A modern Klatt-style parametric voice synthesizer with analysis-by-synthesis validation"
 readme = "README.md"
 license = { file = "LICENSE" }
 classifiers = ["License :: OSI Approved :: MIT License"]
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.13",
     "soundfile>=0.12",
     "typer>=0.12",
     "rich>=13.7",
-    "fastapi>=0.111",
-    "uvicorn>=0.30",
     "jsonschema>=4.22",
     "pyyaml>=6.0",
-    "klattwerk-analysis>=0.1.0",
 ]
+
+[project.optional-dependencies]
+lab = ["fastapi>=0.111", "uvicorn>=0.30"]
+validate = ["klattwerk-analysis>=0.2.0"]
+all = ["fastapi>=0.111", "uvicorn>=0.30", "klattwerk-analysis>=0.2.0"]
 
 [project.scripts]
 klattwerk = "klattwerk.cli:app"
@@ -26,6 +28,9 @@ klattwerk-validate = "klattwerk.validate.cli:app"
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.111",
+    "uvicorn>=0.30",
+    "klattwerk-analysis>=0.2.0",
     "pytest>=8.2",
     "pytest-xdist>=3.6",
     "ruff>=0.5",

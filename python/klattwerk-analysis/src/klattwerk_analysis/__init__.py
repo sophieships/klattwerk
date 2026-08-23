@@ -23,7 +23,7 @@ from .perturbation import local_jitter_pct, local_shimmer_pct
 from .result import FrameTrack, ScalarEstimate, Status, inconclusive
 from .tilt import residual_tilt_db_at_3khz
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ANALYSIS_VERSION",

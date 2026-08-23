@@ -41,17 +41,76 @@ def run_smoke(dist_dir: Path) -> None:
     wheels = sorted(dist_dir.resolve().glob("*.whl"))
     if len(wheels) != 2:
         raise RuntimeError(f"expected two workspace wheels in {dist_dir}, found {len(wheels)}")
+    core_wheel = next(wheel for wheel in wheels if wheel.name.startswith("klattwerk-0"))
+    analysis_wheel = next(
+        wheel for wheel in wheels if wheel.name.startswith("klattwerk_analysis-")
+    )
     with tempfile.TemporaryDirectory(prefix="klattwerk-package-smoke-") as temp:
         environment = Path(temp) / "venv"
         subprocess.run(["uv", "venv", str(environment)], check=True)
         bin_dir = environment / ("Scripts" if os.name == "nt" else "bin")
         python = bin_dir / ("python.exe" if os.name == "nt" else "python")
-        subprocess.run(
-            ["uv", "pip", "install", "--python", str(python), *map(str, wheels)], check=True
-        )
+        subprocess.run(["uv", "pip", "install", "--python", str(python), str(core_wheel)], check=True)
         suffix = ".exe" if os.name == "nt" else ""
+        subprocess.run(
+            [
+                str(python),
+                "-c",
+                "from klattwerk.presets import PROFILES, vowel_track; "
+                "from klattwerk.synth import synthesize; "
+                "assert synthesize(vowel_track(PROFILES['masc'], 'a', 0.02)).size > 0; "
+                "import importlib.util as u; "
+                "assert u.find_spec('fastapi') is None; "
+                "assert u.find_spec('klattwerk_analysis') is None",
+            ],
+            check=True,
+        )
+        subprocess.run([str(bin_dir / f"klattwerk-render{suffix}"), "--help"], check=True)
+
+        for command, arguments, expected_hint in (
+            ("klattwerk", ["serve"], "klattwerk[lab]"),
+            (
+                "klattwerk-validate",
+                ["profile", "mvp-voice-safe-v1"],
+                "klattwerk[validate]",
+            ),
+        ):
+            result = subprocess.run(
+                [str(bin_dir / f"{command}{suffix}"), *arguments],
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode == 0 or expected_hint not in result.stderr:
+                raise RuntimeError(
+                    f"{command} did not fail with the expected optional-extra hint:\n"
+                    f"stdout={result.stdout}\nstderr={result.stderr}"
+                )
+
+        subprocess.run(
+            [
+                "uv",
+                "pip",
+                "install",
+                "--python",
+                str(python),
+                f"{core_wheel}[lab,validate]",
+                str(analysis_wheel),
+                "httpx",
+            ],
+            check=True,
+        )
         for command in ("klattwerk-render", "klattwerk-analyze", "klattwerk-validate"):
             subprocess.run([str(bin_dir / f"{command}{suffix}"), "--help"], check=True)
+        subprocess.run(
+            [
+                str(python),
+                "-c",
+                "from fastapi.testclient import TestClient; "
+                "from klattwerk.web.app import create_app; "
+                "assert TestClient(create_app()).get('/api/presets').status_code == 200",
+            ],
+            check=True,
+        )
 
 
 def main() -> None:

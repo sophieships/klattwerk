@@ -38,8 +38,11 @@ pole, and transfer-function contracts below — never by FFT peak positions.
 from __future__ import annotations
 
 import cmath
+import ctypes
+import ctypes.util
 import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -63,6 +66,42 @@ __all__ = [
 #: The two evaluation cadences of ADR-006. ``"block"`` is the production fast path and
 #: defines the golden hashes; ``"per_sample"`` is the permanent scalar reference.
 _MODES: tuple[str, str] = ("block", "per_sample")
+
+
+def _system_fma() -> Callable[[float, float, float], float]:
+    """Return a fused multiply-add on every supported Python version.
+
+    Python exposes :func:`math.fma` only from 3.13 onward. Python 3.11 and 3.12 use the
+    platform C runtime's C99 ``fma`` so the DSP's one-rounding contract remains intact.
+    """
+    if hasattr(math, "fma"):
+        return math.fma
+
+    library_names: list[str | None] = [ctypes.util.find_library("m"), None]
+    if hasattr(ctypes, "WinDLL"):
+        library_names.append("ucrtbase")
+    for library_name in library_names:
+        try:
+            library = ctypes.CDLL(library_name)
+            function = library.fma
+        except (AttributeError, OSError):
+            continue
+        function.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double]
+        function.restype = ctypes.c_double
+
+        def c_fma(
+            x: float,
+            y: float,
+            z: float,
+            _function: Callable[[float, float, float], float] = function,
+        ) -> float:
+            return float(_function(x, y, z))
+
+        return c_fma
+    raise RuntimeError("this platform does not expose the C99 fma function required by klattwerk")
+
+
+_fma = _system_fma()
 
 
 @dataclass(frozen=True)
@@ -375,7 +414,7 @@ def _lfilter_fuses_multiply_add() -> bool:
         x_n = float(x[n])
         y_plain[n] = y_p = c * y2p + b * y1p + a0 * x_n
         y2p, y1p = y1p, y_p
-        y_fused[n] = y_f = math.fma(a0, x_n, math.fma(b, y1f, c * y2f))
+        y_fused[n] = y_f = _fma(a0, x_n, _fma(b, y1f, c * y2f))
         y2f, y1f = y1f, y_f
     y_lf, _ = lfilter(
         np.array([a0]), np.array([1.0, -b, -c]), x, zi=np.zeros(2, dtype=np.float64)
@@ -413,7 +452,7 @@ def _lfilter_zi(b: float, c: float, state: np.ndarray) -> np.ndarray:
     """
     y1 = float(state[0])
     y2 = float(state[1])
-    z0 = math.fma(b, y1, c * y2) if _lfilter_fuses_multiply_add() else c * y2 + b * y1
+    z0 = _fma(b, y1, c * y2) if _lfilter_fuses_multiply_add() else c * y2 + b * y1
     return np.array([z0, c * y1], dtype=np.float64)
 
 
@@ -512,7 +551,7 @@ def _resonate_per_sample(
     for n in range(x.size):
         a, b, c = _raw_coefficients(frequency_hz[n], bandwidth_hz[n], sample_rate_hz)
         if fused:
-            y_n = math.fma(a, float(x[n]), math.fma(b, y1, c * y2))
+            y_n = _fma(a, float(x[n]), _fma(b, y1, c * y2))
         else:
             y_n = float(c * y2 + b * y1 + a * x[n])
         y[n] = y_n
@@ -551,7 +590,7 @@ def _resonate_block(
         a, b, c = _raw_coefficients(frequency_hz[mid], bandwidth_hz[mid], sample_rate_hz)
         for n in range(start, stop):
             if fused:
-                y_n = math.fma(a, float(x[n]), math.fma(b, y1, c * y2))
+                y_n = _fma(a, float(x[n]), _fma(b, y1, c * y2))
             else:
                 y_n = float(c * y2 + b * y1 + a * x[n])
             y[n] = y_n
