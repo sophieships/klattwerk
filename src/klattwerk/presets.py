@@ -90,6 +90,7 @@ __all__ = [
     "VOWEL_NAMES",
     "glide_track",
     "morph_track",
+    "tube_profile",
     "vowel_bandwidths",
     "vowel_blend",
     "vowel_class",
@@ -219,6 +220,65 @@ PROFILES: dict[str, VoiceProfile] = {
 }
 """The shipped voices, keyed by ``VoiceProfile.name``."""
 
+_SOURCE_FIELDS = ("oq", "tl", "ah", "flutter", "jitter", "shimmer", "av")
+
+
+def _formant_tract_scale(formants: Sequence[float]) -> float:
+    """Geometric mean of F3/F4/F5 for a formant frame."""
+    upper = formants[2:5]
+    return math.exp(sum(math.log(f) for f in upper) / len(upper))
+
+
+def tube_profile(
+    dispersion_hz: float,
+    f0: float,
+    *,
+    name: str | None = None,
+    base: VoiceProfile = PROFILES["masc"],
+    **source_overrides: float,
+) -> VoiceProfile:
+    """Build a uniform-tube voice frame while retaining a base source quality.
+
+    ``dispersion_hz`` is the spacing between adjacent odd quarter-wave resonances,
+    so the five formants are ``D/2, 3D/2, ..., 9D/2``. Bandwidths scale with the
+    geometric mean of the upper formants relative to ``base``.
+
+    Parameters
+    ----------
+    dispersion_hz : float
+        Adjacent formant spacing in Hz, from 600 through 1600.
+    f0 : float
+        Fundamental frequency in Hz; must be finite and positive.
+    name : str or None, optional
+        Profile label. A descriptive label is generated when omitted.
+    base : VoiceProfile, optional
+        Source-quality and bandwidth reference.
+    **source_overrides : float
+        Overrides for ``oq``, ``tl``, ``ah``, ``flutter``, ``jitter``, ``shimmer``,
+        or ``av``.
+    """
+    dispersion = float(dispersion_hz)
+    fundamental = float(f0)
+    if not math.isfinite(dispersion) or not 600.0 <= dispersion <= 1600.0:
+        raise ValueError("dispersion_hz must be finite and lie in [600, 1600]")
+    if not math.isfinite(fundamental) or fundamental <= 0.0:
+        raise ValueError("f0 must be finite and positive")
+    unknown = sorted(set(source_overrides) - set(_SOURCE_FIELDS))
+    if unknown:
+        raise TypeError(f"unknown source override(s): {', '.join(unknown)}")
+
+    formants = tuple((2 * k - 1) * dispersion / 2.0 for k in range(1, 6))
+    bandwidth_scale = _formant_tract_scale(formants) / _formant_tract_scale(base.formants)
+    source = {field: getattr(base, field) for field in _SOURCE_FIELDS}
+    source.update(source_overrides)
+    return VoiceProfile(
+        name=name or f"tube-{dispersion:g}hz-{fundamental:g}hz",
+        f0=fundamental,
+        formants=formants,
+        bandwidths=tuple(bandwidth * bandwidth_scale for bandwidth in base.bandwidths),
+        **source,
+    )
+
 PROFILE_VOWEL_BLEND: dict[str, float] = {
     "masc": 0.0,
     "creaky_masc": 0.0,
@@ -282,8 +342,7 @@ def vowel_bandwidths(f1: float, f2: float, f3: float) -> tuple[float, float, flo
 
 def _tract_scale(profile: VoiceProfile) -> float:
     """Geometric mean of F3/F4/F5, the length-sensitive part of a formant frame."""
-    upper = profile.formants[2:5]
-    return math.exp(sum(math.log(f) for f in upper) / len(upper))
+    return _formant_tract_scale(profile.formants)
 
 
 def vowel_blend(profile: VoiceProfile) -> float:

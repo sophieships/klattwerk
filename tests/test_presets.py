@@ -16,6 +16,7 @@ from klattwerk.presets import (
     VOWELS,
     glide_track,
     morph_track,
+    tube_profile,
     vowel_bandwidths,
     vowel_blend,
     vowel_class,
@@ -164,6 +165,42 @@ def test_fifth_voice_is_androgynous_and_between():
     assert 145.0 <= andro.f0 <= 185.0
     for m, a, f in zip(masc.formants, andro.formants, fem.formants, strict=True):
         assert m < a < f
+
+
+def test_tube_profile_reproduces_shipped_uniform_tube_frames():
+    assert tube_profile(1000.0, 115.0, name="masc") == PROFILES["masc"]
+    assert tube_profile(1170.0, 215.0, name="fem", base=PROFILES["fem"]) == PROFILES["fem"]
+
+
+def test_tube_profile_formants_and_bandwidths_scale_monotonically():
+    low = tube_profile(800.0, 120.0)
+    high = tube_profile(1200.0, 120.0)
+    assert low.formants == (400.0, 1200.0, 2000.0, 2800.0, 3600.0)
+    assert high.formants == (600.0, 1800.0, 3000.0, 4200.0, 5400.0)
+    assert all(a < b for a, b in zip(low.bandwidths, high.bandwidths, strict=True))
+
+
+def test_tube_profile_copies_and_overrides_source_quality():
+    base = PROFILES["breathy_fem"]
+    profile = tube_profile(1100.0, 180.0, base=base, name="custom", oq=0.55, ah=4.0)
+    assert profile.name == "custom"
+    assert profile.oq == 0.55
+    assert profile.ah == 4.0
+    for field in ("tl", "flutter", "jitter", "shimmer", "av"):
+        assert getattr(profile, field) == getattr(base, field)
+
+
+@pytest.mark.parametrize("dispersion", [599.9, 1600.1, float("inf"), float("nan")])
+def test_tube_profile_rejects_invalid_dispersion(dispersion: float):
+    with pytest.raises(ValueError, match="dispersion_hz"):
+        tube_profile(dispersion, 120.0)
+
+
+def test_tube_profile_rejects_invalid_pitch_and_source_override():
+    with pytest.raises(ValueError, match="f0"):
+        tube_profile(1000.0, 0.0)
+    with pytest.raises(TypeError, match="unknown source override"):
+        tube_profile(1000.0, 120.0, formants=())
 
 
 # --------------------------------------------------------------------------- #

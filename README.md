@@ -61,7 +61,8 @@ pip install 'klattwerk[all]'       # both optional layers
 ```
 
 Start with [the tutorial](docs/TUTORIAL.md), then use the
-[parameter glossary](docs/PARAMETERS.md) and [known limitations](docs/LIMITATIONS.md).
+[parameter glossary](docs/PARAMETERS.md), [library API](docs/API.md), and
+[known limitations](docs/LIMITATIONS.md).
 
 ## Reproducible validation
 

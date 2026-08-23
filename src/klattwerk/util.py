@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 
 REF_DB = 60.0
+
+__all__ = ["db_to_lin", "render_wav_bytes", "rms", "write_wav"]
 
 
 def db_to_lin(db: float | np.ndarray) -> float | np.ndarray:
@@ -33,8 +36,23 @@ def write_wav(
     """Write mono float samples as 16-bit PCM WAV."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(
+        render_wav_bytes(samples, sample_rate, normalize=normalize, peak=peak)
+    )
+    return path
+
+
+def render_wav_bytes(
+    samples: np.ndarray,
+    sample_rate: int,
+    *,
+    normalize: bool = True,
+    peak: float = 0.95,
+) -> bytes:
+    """Encode mono float samples as an in-memory 16-bit PCM WAV."""
     x = np.asarray(samples, dtype=np.float64)
     max_abs = float(np.max(np.abs(x))) if len(x) else 0.0
     x = x * (peak / max_abs) if normalize and max_abs > 0.0 else np.clip(x, -1.0, 1.0)
-    sf.write(path, x, sample_rate, subtype="PCM_16")
-    return path
+    output = BytesIO()
+    sf.write(output, x, sample_rate, format="WAV", subtype="PCM_16")
+    return output.getvalue()

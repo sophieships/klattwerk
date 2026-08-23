@@ -7,10 +7,11 @@ from klattwerk.presets import (
     VOWELS,
     glide_track,
     morph_track,
+    tube_profile,
     vowel_track,
 )
 from klattwerk.synth import synthesize
-from klattwerk.util import write_wav
+from klattwerk.util import render_wav_bytes, write_wav
 
 __version__ = "0.2.0"
 
@@ -27,7 +28,9 @@ __all__ = [
     "measure_f0",
     "measure_formants",
     "morph_track",
+    "render_wav_bytes",
     "synthesize",
+    "tube_profile",
     "vowel_track",
     "write_wav",
     "__version__",
