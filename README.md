@@ -86,6 +86,13 @@ clean-room boundary, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The repository is a reference-platform MVP release candidate, not a public release.
 Release is blocked until all P1 entries in `release/blockers-v1.json` are closed, including
-the repository owner's licence choice, pinned Praat execution, dynamic performance, safe
-five-formant observability, and independent reproduction. Cross-platform CI is green. See
+pinned Praat execution, dynamic performance, safe five-formant observability, and independent
+reproduction. Cross-platform CI is green. See
 [known limitations](docs/LIMITATIONS.md) for the claim boundary.
+
+## License
+
+klattwerk and klattwerk-analysis are available under the [MIT License](LICENSE). Binary
+distributions of the `soundfile` dependency bundle the dynamically linked
+LGPL-2.1-or-later libsndfile; see [THIRD_PARTY.md](THIRD_PARTY.md#3-bundled-native-code-libsndfile-inside-soundfile)
+for the recorded distribution obligations.

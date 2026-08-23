@@ -82,6 +82,7 @@ written · **R** = repository-level choice made during Gate 0 with no ADR.
 | D-051 | 2026-08-04 | Gate 8 CI realizes the already-frozen ADR-007 platform policy: the designated macOS/arm64/CPython 3.14.2 build must match checked-in hashes exactly; Linux and Windows must be bit-repeatable within their build and pass metric-equivalence suites, but must not be compared to reference-build transcendental/FMA bytes | coordinator | R | `specs/reference-platform-v1.md`, ADR-007 |
 | D-052 | 2026-08-04 | Gate 8 workflow run 30985103420 passes the complete suite and deterministic repeats on Linux, macOS, and Windows, closing RB-003. The release-evidence workflow separately runs the declared 300-condition Cartesian calibration definition and 10,000/10,000 fuzz inputs with 300 renders | coordinator | R | `.github/workflows/ci.yml`, `.github/workflows/release-evidence.yml` |
 | D-053 | 2026-08-04 | Release-evidence run 30986320669 closes RB-004: 10,000/10,000 fuzz documents and 300 renders pass with zero harness failures, and 300/300 calibration cases execute with complete artifacts. Workflow success means execution/retention, not acoustic conformance: 114 cases retain a strict fail/inconclusive and RB-007 remains P1 | coordinator | R | `docs/reports/mvp-voice-calibration-release-v1.md` |
+| D-054 | 2026-08-21 | The owner selects MIT for klattwerk and klattwerk-analysis. The release graph is compatible with MIT. `soundfile` dynamically loads its bundled LGPL-2.1-or-later libsndfile; distributing that unmodified dynamic library is accepted provided its LGPL notice and relinking rights travel with any bundled environment, container, or frozen binary | repository owner | R | `LICENSE`, `THIRD_PARTY.md` §3–4, issue #1 |
 
 ---
 
@@ -92,7 +93,7 @@ asserted while any of them is unresolved.
 
 | # | Question | Owner | Blocking |
 |---|---|---|---|
-| O-001 | **Core software licence.** Not chosen. The dependency-compatibility policy in `THIRD_PARTY.md` cannot be evaluated against anything until it is, and the copyleft exposure noted in `THIRD_PARTY.md` §3 cannot be assessed | repository owner | Gate 0 exit; any public release |
+| ~~O-001~~ | **Resolved 2026-08-21** by D-054 — MIT applies to both distributions; the libsndfile LGPL-2.1-or-later dynamic-linking obligations are accepted and recorded | repository owner | closed |
 | ~~O-002~~ | **Resolved 2026-08-02** by `specs/reference-platform-v1.md` §1 — macOS 26.5.2 / arm64 / Apple M2 Max, CPython 3.14.2, NumPy 2.5.1, SciPy 1.18.0, `uv.lock` resolution | coordinator | closed |
 | ~~O-003~~ | **Resolved 2026-08-02** by `specs/reference-platform-v1.md` §3–4 — binary64 throughout, no reassociation or FMA contraction under CPython, explicitly ordered accumulation where reduction order is contractual, single-threaded BLAS/FFT for reference runs | coordinator | closed |
 | ~~O-004~~ | **Resolved 2026-08-04** by the versioned profile catalog and D-045/D-046 | coordinator | closed |

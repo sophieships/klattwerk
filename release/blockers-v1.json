@@ -5,11 +5,19 @@
     {
       "id": "RB-001",
       "severity": "P1",
-      "status": "open",
+      "status": "closed",
       "owner": "repository owner",
       "summary": "Choose the core software licence and resolve the libsndfile distribution policy.",
-      "evidence": ["DECISIONS.md O-001", "THIRD_PARTY.md sections 3-4"],
-      "closure": "Commit LICENSE, record the owner decision, and complete the release-graph compatibility audit."
+      "evidence": [
+        "LICENSE",
+        "pyproject.toml",
+        "python/klattwerk-analysis/LICENSE",
+        "python/klattwerk-analysis/pyproject.toml",
+        "DECISIONS.md D-054",
+        "THIRD_PARTY.md sections 3-4",
+        "tools/package_smoke.py"
+      ],
+      "closure": "MIT selected by the owner; both distributions and their artifacts carry the licence, and the libsndfile dynamic-linking decision is recorded."
     },
     {
       "id": "RB-002",
