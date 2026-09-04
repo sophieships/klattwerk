@@ -22,7 +22,10 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Cancel superseded PR runs, but not from a `labeled` event: a run started by an
+  # unrelated label skips every job, and letting it cancel the in-progress run
+  # would kill the PR's CI for nothing.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 env:
   OMP_NUM_THREADS: "1"
