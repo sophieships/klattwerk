@@ -1,12 +1,28 @@
 name: CI
 
+# Hosted-minute budget: macOS bills at 10x and Windows at 2x, and the old
+# `push: pr/**` trigger ran every PR commit twice (push and pull_request).
+# Pull requests and pushes to main now run the Ubuntu leg only. The full
+# three-OS matrix runs weekly, on manual dispatch, and on a PR carrying the
+# `cross-platform` label (add the label, then push or re-run).
 on:
   push:
-    branches: [main, "pr/**"]
+    branches: [main]
   pull_request:
+    # Draft PRs start no jobs; ready_for_review runs the suite once the
+    # author promotes the PR, and later pushes rerun it.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  schedule:
+    # Weekly cross-platform run, Monday 09:37 UTC (off the hour per GitHub guidance).
+    - cron: '37 9 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   OMP_NUM_THREADS: "1"
@@ -17,11 +33,21 @@ env:
 
 jobs:
   test:
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.pull_request.draft == false
+          && (github.event.action != 'labeled' || github.event.label.name == 'cross-platform'))
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: >-
+          ${{ (github.event_name == 'schedule'
+               || github.event_name == 'workflow_dispatch'
+               || contains(github.event.pull_request.labels.*.name, 'cross-platform'))
+              && fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]')
+              || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v9.0.0
@@ -36,7 +62,12 @@ jobs:
         run: uv run pytest -q tests/model/test_golden_renders.py tests/model/test_rng.py tests/model/test_resample.py
 
   python-311:
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.pull_request.draft == false
+          && (github.event.action != 'labeled' || github.event.label.name == 'cross-platform'))
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v9.0.0
@@ -48,7 +79,12 @@ jobs:
       - run: uv run --python 3.11 pytest -q -n auto
 
   package:
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.pull_request.draft == false
+          && (github.event.action != 'labeled' || github.event.label.name == 'cross-platform'))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v9.0.0
