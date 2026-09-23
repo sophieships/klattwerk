@@ -85,10 +85,10 @@ def generate_source(
   (voiceless breath spectrum), independent of voicing for the MVP.
 - `av <= 0` → voiced all zeros; `ah <= 0` → aspiration all zeros.
 
-Acceptance tests (write these): determinism by seed; period count ≈ duration·f0;
-with jitter=flutter=0 realized periods are constant; OQ ordering (spectral
-centroid of OQ=0.4 render > OQ=0.8); tl=20 attenuates ~20±4 dB at 3 kHz relative
-to tl=0; amplitude gates work.
+Acceptance criteria, covered by `tests/test_source.py`: determinism by seed;
+period count ≈ duration·f0; with jitter=flutter=0 realized periods are constant;
+OQ ordering (spectral centroid of OQ=0.4 render > OQ=0.8); tl=20 attenuates
+~20±4 dB at 3 kHz relative to tl=0; amplitude gates work.
 
 ### `filters.py` — resonators & radiation (tests in `tests/test_filters.py`)
 
