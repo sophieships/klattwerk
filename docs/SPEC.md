@@ -200,13 +200,9 @@ Typer CLI: `vowel`, `glide`, `morph`, `render` (track JSON), `demo`, `validate`,
 `serve`. FastAPI control room: presets + sliders → rendered WAV in the browser.
 Details in the wave-2 briefs.
 
-## Working agreements for implementer agents
+## Implementation conventions
 
-- Own ONLY your assigned module file + test file. Never edit `params.py`,
-  `util.py`, `pyproject.toml`, `__init__.py`, other agents' files, or this spec.
-- No git commands of any kind — the orchestrator reviews and commits.
-- Environment is pre-synced: run `uv run pytest tests/test_<yours>.py -q` and
-  `uv run ruff check src/klattwerk/<yours>.py tests/test_<yours>.py`.
 - NumPy-style docstrings, full type hints, ruff-clean.
-- If a contract detail seems wrong, implement your best judgment and flag it in
-  your final report rather than editing shared files.
+- If a contract detail in this document seems wrong, report the discrepancy
+  rather than diverging silently: this document is what the MVP tests assert
+  against.
