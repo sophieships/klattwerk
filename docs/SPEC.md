@@ -175,7 +175,7 @@ Acceptance tests: table sanity (F1<F2<F3; fem formants above masc for matching
 vowels), profiles well-formed (oq∈(0,1), positive freqs), tracks build and
 sample cleanly, morph endpoints match the two profiles.
 
-### `synth.py` — the engine (wave 2)
+### `synth.py` — the engine
 
 ```python
 def synthesize(track: ParamTrack, config: SynthConfig = SynthConfig(), seed: int = 0) -> np.ndarray
@@ -194,11 +194,10 @@ breathy voice). The alpha-ratio ordering test therefore isolates the tilt
 pathway by muting `ah` on both tracks; `hnr` carries the breathiness ordering on
 the full presets.
 
-### `cli.py` + `web/` (wave 2)
+### `cli.py` + `web/`
 
 Typer CLI: `vowel`, `glide`, `morph`, `render` (track JSON), `demo`, `validate`,
 `serve`. FastAPI control room: presets + sliders → rendered WAV in the browser.
-Details in the wave-2 briefs.
 
 ## Implementation conventions
 
