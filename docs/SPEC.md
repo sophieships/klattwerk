@@ -51,7 +51,7 @@ use numpy/scipy freely.
 
 ## Module contracts
 
-### `source.py` — glottal source (owner: Agent A; tests in `tests/test_source.py`)
+### `source.py` — glottal source (tests in `tests/test_source.py`)
 
 ```python
 @dataclass
@@ -90,7 +90,7 @@ with jitter=flutter=0 realized periods are constant; OQ ordering (spectral
 centroid of OQ=0.4 render > OQ=0.8); tl=20 attenuates ~20±4 dB at 3 kHz relative
 to tl=0; amplitude gates work.
 
-### `filters.py` — resonators & radiation (owner: Agent B; tests in `tests/test_filters.py`)
+### `filters.py` — resonators & radiation (tests in `tests/test_filters.py`)
 
 ```python
 def resonator_coeffs(f: float, bw: float, sample_rate: int) -> tuple[float, float, float]
@@ -119,7 +119,7 @@ cascade shows both peaks of two resonators; frame-blocked constant-parameter
 output `allclose` to one-shot lfilter; a swept resonator's spectral peak follows
 the sweep; radiation removes DC and emphasizes highs.
 
-### `analyze.py` — independent referee (owner: Agent C; tests in `tests/test_analyze.py`)
+### `analyze.py` — independent referee (tests in `tests/test_analyze.py`)
 
 ```python
 def measure_f0(x: np.ndarray, sr: int, fmin: float = 60.0, fmax: float = 500.0) -> float
@@ -143,7 +143,7 @@ Acceptance tests: 220 Hz complex → f0 within 1%; known resonances (e.g. 700/12
 2600 Hz) recovered within ~5%; alpha_ratio ordering under tilt; hnr(clean) >
 hnr(noisy); silence → nan.
 
-### `presets.py` — voices & vowels (owner: Agent D; tests in `tests/test_presets.py`)
+### `presets.py` — voices & vowels (tests in `tests/test_presets.py`)
 
 ```python
 PROFILES: dict[str, VoiceProfile]
