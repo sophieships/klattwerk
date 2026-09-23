@@ -35,7 +35,7 @@ F0, formants, tilt, and HNR from audio alone and MUST NOT import from `source`,
 `filters`, or `synth` (a shared bug must not be able to validate itself). It may
 use numpy/scipy freely.
 
-## Shared conventions (already frozen in `params.py` / `util.py` — do not edit)
+## Shared conventions (defined in `params.py` / `util.py`)
 
 - `SynthConfig`: sample_rate 44100, frame_ms 5.0; `hop`, `n_samples(duration)`,
   `frame_times(duration)`.
