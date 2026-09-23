@@ -8,6 +8,8 @@ Two engines live here. The MVP engine (`source.py`, `filters.py`, `synth.py`, `a
 
 `analyze.py` is the independent referee for analysis-by-synthesis tests: it must never import from `source`, `filters`, or `synth`, so a shared bug cannot validate itself.
 
+Golden manifests and hashes under `fixtures/golden/` are evidence, not build output. ADR-007 (`specs/adr/ADR-007-golden-artifact-policy.md`) forbids bulk-regenerating them and forbids landing a golden change in the same commit as an implementation change unless an independent reviewer has verified the reason for every changed artifact, because either makes a semantics change look like a file refresh. If a golden fails, report the mismatch and the class of change that caused it.
+
 Commit style: small and scoped — `feat(...)`, `fix(...)`, `test(...)`, `docs(...)`.
 
 Run the control room with `make serve` (http://127.0.0.1:8641); render the listening suite with `make demo` (writes gitignored `demos/`).
