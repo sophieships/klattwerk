@@ -35,6 +35,8 @@ from typing import Any
 import numpy as np
 from scipy.special import i0
 
+from klattwerk._resources import locate_resource_dir
+
 from .constants import (
     DECIMATOR_CUTOFF_EDGE,
     DECIMATOR_DESIGN_ATTENUATION_DB,
@@ -64,8 +66,8 @@ __all__ = [
 _KAISER_ORDER_OFFSET_DB: float = 7.95
 _KAISER_ORDER_WIDTH_FACTOR: float = 2.285
 
-#: Pinned coefficient artifacts, relative to the repository root (model-v1 §15.3).
-_ARTIFACT_DIR: Path = Path(__file__).resolve().parents[3] / "fixtures" / "golden" / "decimator"
+#: Pinned coefficient artifacts (model-v1 §15.3), included in installed wheels.
+_ARTIFACT_DIR: Path = locate_resource_dir("fixtures/golden/decimator")
 _INDEX_PATH: Path = _ARTIFACT_DIR / "index.json"
 
 
