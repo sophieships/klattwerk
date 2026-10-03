@@ -1,4 +1,4 @@
-"""Install the built wheel set into a temporary environment and probe every CLI."""
+"""Install the wheel set, compare renderer bytes with source, and probe every CLI."""
 
 from __future__ import annotations
 
@@ -36,6 +36,48 @@ def assert_licence_files(dist_dir: Path) -> None:
             raise RuntimeError(f"{artifact.name} does not carry the MIT LICENSE text")
 
 
+def assert_render_parity(python: Path, environment: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    document = (repo / "fixtures/voices/v-close23-tilt-12db-44k1.yaml").read_text("utf-8")
+    script = """
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, sys.argv[1])
+import klattwerk
+from klattwerk.model.constants import SUPPORTED_OVERSAMPLE_FACTORS
+from klattwerk.model.render import render_voice
+from klattwerk.model.resample import design_decimator
+from klattwerk.spec.loader import load_voice_spec
+
+assert Path(klattwerk.__file__).is_relative_to(sys.argv[1])
+document = yaml.safe_load(sys.stdin)
+document["render"]["duration_s"] = 0.1
+hashes = []
+for factor in SUPPORTED_OVERSAMPLE_FACTORS:
+    document["render"]["source_oversample_factor"] = factor
+    result = render_voice(load_voice_spec(json.dumps(document)))
+    hashes.append([
+        factor,
+        design_decimator(factor).sha256,
+        hashlib.sha256(result.waveform.astype("<f8").tobytes()).hexdigest(),
+    ])
+print(json.dumps(hashes))
+"""
+    source, installed = (
+        subprocess.run(
+            [str(python), "-I", "-c", script, str(root)],
+            input=document, text=True, capture_output=True, cwd=environment.parent, check=True,
+        ).stdout
+        for root in (repo / "src", environment)
+    )
+    assert source == installed, f"render hash mismatch:\nsource={source}\ninstalled={installed}"
+
+
 def run_smoke(dist_dir: Path) -> None:
     assert_licence_files(dist_dir)
     wheels = sorted(dist_dir.resolve().glob("*.whl"))
@@ -51,6 +93,7 @@ def run_smoke(dist_dir: Path) -> None:
         bin_dir = environment / ("Scripts" if os.name == "nt" else "bin")
         python = bin_dir / ("python.exe" if os.name == "nt" else "python")
         subprocess.run(["uv", "pip", "install", "--python", str(python), str(core_wheel)], check=True)
+        assert_render_parity(python, environment)
         suffix = ".exe" if os.name == "nt" else ""
         subprocess.run(
             [
