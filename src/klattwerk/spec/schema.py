@@ -26,30 +26,16 @@ import json
 import math
 import re
 from collections.abc import Iterable, Iterator, Mapping
-from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from klattwerk._resources import locate_resource_dir
 from klattwerk.spec.errors import SpecError, SpecErrorCode
 from klattwerk.spec.model import Trajectory
 
-
-def _locate_schema_dir() -> Path:
-    """Find the JSON Schema directory in both a source checkout and an installed wheel.
-
-    In a checkout the schemas live at the repository root. The wheel build copies them to
-    ``klattwerk/schemas/`` (see ``force-include`` in ``pyproject.toml``) so that an
-    installed package can validate without the repository tree present.
-    """
-    packaged = Path(__file__).resolve().parent.parent / "schemas"
-    if packaged.is_dir():
-        return packaged
-    return Path(__file__).resolve().parents[3] / "schemas"
-
-
-_SCHEMA_DIR = _locate_schema_dir()
+_SCHEMA_DIR = locate_resource_dir("schemas")
 
 #: Formant ceiling as a fraction of the sample rate (source spec §3.3 envelope).
 FORMANT_CEILING_FRACTION = 0.45
