@@ -1,4 +1,4 @@
-.PHONY: sync test test-serial lint serve demo conformance calibrate calibrate-release release-report
+.PHONY: sync test test-serial lint package-smoke serve demo conformance calibrate calibrate-release release-report
 
 VALID_CASES ?= 200
 INVALID_CASES ?= 200
@@ -16,6 +16,10 @@ test-serial:
 
 lint:
 	uv run ruff check src tests
+
+package-smoke:
+	uv build --all-packages --out-dir dist
+	uv run python tools/package_smoke.py dist
 
 serve:
 	uv run klattwerk serve
