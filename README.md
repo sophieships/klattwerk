@@ -107,7 +107,7 @@ The private `v0.2.0` tag freezes the downstream library API; it does not assert 
 renderer has met the still-open MVP conformance claims.
 Release is blocked until all P1 entries in `release/blockers-v1.json` are closed, including
 pinned Praat execution, dynamic performance, safe five-formant observability, and independent
-reproduction. Cross-platform CI is green. See
+reproduction. See
 [known limitations](docs/LIMITATIONS.md) for the claim boundary.
 
 ## License
