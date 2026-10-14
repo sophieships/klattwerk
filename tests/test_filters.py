@@ -6,9 +6,9 @@ import math
 
 import numpy as np
 import pytest
-from scipy.signal import lfilter, welch
+from scipy.signal import lfilter, lfiltic, welch
 
-from klattwerk.filters import apply_cascade, radiation, resonator_coeffs
+from klattwerk.filters import all_pole, apply_cascade, radiation, resonator_coeffs
 from klattwerk.params import SynthConfig
 
 
@@ -203,3 +203,41 @@ class TestRadiation:
     def test_length_preserved_for_edge_sizes(self) -> None:
         assert radiation(np.array([])).shape == (0,)
         assert np.allclose(radiation(np.array([2.0])), [2.0])
+
+
+class TestAllPole:
+    def test_block_coefficients_and_carried_history(self) -> None:
+        """Hand-worked: rows switch every two samples; the last row covers the tail."""
+        x = np.array([1.0, 0.0, 2.0, 0.0, 3.0])
+        y = all_pole(
+            x, np.array([0.5, 1.0]), np.array([0.5, 0.5]), np.array([0.25, 0.0]), hop=2
+        )
+        # y0 = 0.5*1; y1 = 0.5*0.5; y2 = 0.5*0.25 + 1*2 (row 2 uses y1 as history);
+        # y3 = 0.5*2.125; y4 = 0.5*1.0625 + 3.
+        assert y.tolist() == [0.5, 0.25, 2.125, 1.0625, 3.53125]
+
+    def test_matches_blockwise_lfilter_with_lfiltic(self) -> None:
+        """Time-varying coefficients agree with SciPy restarting each block from y history."""
+        rng = np.random.default_rng(7)
+        hop = 50
+        x = rng.standard_normal(hop * 6 + 13)
+        n_blocks = 7
+        bw = rng.uniform(50.0, 300.0, n_blocks)
+        f = rng.uniform(300.0, 3000.0, n_blocks)
+        coeffs = [resonator_coeffs(fi, bi, 16000) for fi, bi in zip(f, bw, strict=True)]
+        a, b, c = (np.array(column) for column in zip(*coeffs, strict=True))
+        ref = np.empty_like(x)
+        history = np.zeros(2)
+        for i in range(n_blocks):
+            den = [1.0, -b[i], -c[i]]
+            seg, _ = lfilter([a[i]], den, x[i * hop : (i + 1) * hop],
+                             zi=lfiltic([a[i]], den, history))
+            ref[i * hop : (i + 1) * hop] = seg
+            history = np.array([seg[-1], seg[-2]])
+        assert np.allclose(all_pole(x, a, b, c, hop), ref, rtol=1e-12, atol=1e-13)
+
+    def test_one_pole_case_matches_lfilter(self) -> None:
+        x = np.random.default_rng(3).standard_normal(1000)
+        ref = lfilter([0.3], [1.0, -0.7], x)
+        y = all_pole(x, np.array([0.3]), np.array([0.7]), np.zeros(1), hop=1000)
+        assert np.allclose(y, ref, rtol=1e-12, atol=1e-14)

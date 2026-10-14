@@ -1,4 +1,4 @@
-.PHONY: sync test test-serial lint package-smoke serve demo conformance calibrate calibrate-release release-report
+.PHONY: sync test test-serial lint package-smoke lite-wheel serve demo conformance calibrate calibrate-release release-report
 
 VALID_CASES ?= 200
 INVALID_CASES ?= 200
@@ -17,9 +17,13 @@ test-serial:
 lint:
 	uv run ruff check src tests
 
-package-smoke:
+package-smoke: lite-wheel
 	uv build --all-packages --out-dir dist
 	uv run python tools/package_smoke.py dist
+
+lite-wheel:
+	rm -rf dist/lite
+	uv build --wheel python/klattwerk-lite --out-dir dist/lite
 
 serve:
 	uv run klattwerk serve

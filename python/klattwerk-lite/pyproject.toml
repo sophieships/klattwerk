@@ -1,0 +1,28 @@
+[project]
+name = "klattwerk-lite"
+version = "0.2.1"
+description = "NumPy-only subset of klattwerk: the MVP renderer, presets and PCM16 WAV encoder"
+readme = "README.md"
+license = { file = "../../LICENSE" }
+classifiers = ["License :: OSI Approved :: MIT License"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# The modules are the repository's own sources, not copies. Build this wheel
+# directly from the repository (`make lite-wheel`); a source distribution of
+# this directory alone would not contain them.
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"../../src/klattwerk/__init__.py" = "klattwerk/__init__.py"
+"../../src/klattwerk/filters.py" = "klattwerk/filters.py"
+"../../src/klattwerk/params.py" = "klattwerk/params.py"
+"../../src/klattwerk/presets.py" = "klattwerk/presets.py"
+"../../src/klattwerk/source.py" = "klattwerk/source.py"
+"../../src/klattwerk/synth.py" = "klattwerk/synth.py"
+"../../src/klattwerk/util.py" = "klattwerk/util.py"

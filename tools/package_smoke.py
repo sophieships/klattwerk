@@ -1,4 +1,7 @@
-"""Install the wheel set, compare renderer bytes with source, and probe every CLI."""
+"""Install the wheel set, compare renderer bytes with source, and probe every CLI.
+
+The NumPy-only ``klattwerk-lite`` wheel is expected in ``DIST_DIR/lite`` (``make lite-wheel``).
+"""
 
 from __future__ import annotations
 
@@ -78,7 +81,76 @@ print(json.dumps(hashes))
     assert source == installed, f"render hash mismatch:\nsource={source}\ninstalled={installed}"
 
 
+LITE_MODULES = [
+    f"klattwerk/{name}.py"
+    for name in ("__init__", "filters", "params", "presets", "source", "synth", "util")
+]
+
+
+def assert_lite_wheel(lite_dir: Path) -> None:
+    """Install the lite wheel beside NumPy alone and compare its WAV with the source tree's."""
+    wheels = sorted(lite_dir.resolve().glob("klattwerk_lite-*.whl"))
+    if len(wheels) != 1:
+        raise RuntimeError(f"expected one klattwerk-lite wheel in {lite_dir}, found {len(wheels)}")
+    with zipfile.ZipFile(wheels[0]) as archive:
+        modules = sorted(name for name in archive.namelist() if name.startswith("klattwerk/"))
+        metadata = next(
+            archive.read(name).decode("utf-8")
+            for name in archive.namelist()
+            if name.endswith(".dist-info/METADATA")
+        )
+    if modules != LITE_MODULES:
+        raise RuntimeError(f"klattwerk-lite holds {modules}, expected {LITE_MODULES}")
+    requires = [line for line in metadata.splitlines() if line.startswith("Requires-Dist:")]
+    if requires != ["Requires-Dist: numpy>=1.26"] or "MIT License" not in metadata:
+        raise RuntimeError(f"klattwerk-lite metadata is wrong: {requires}")
+    script = """
+import hashlib
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import klattwerk
+
+assert Path(klattwerk.__file__).is_relative_to(sys.argv[1])
+config = klattwerk.SynthConfig()
+track = klattwerk.vowel_track(klattwerk.PROFILES["masc"], "i", 0.3, ramp=0.04)
+wav = klattwerk.render_wav_bytes(klattwerk.synthesize(track, config, seed=4), config.sample_rate)
+print(klattwerk.__version__, hashlib.sha256(wav).hexdigest())
+"""
+    repo = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory(prefix="klattwerk-lite-smoke-") as temp:
+        environment = Path(temp) / "venv"
+        subprocess.run(["uv", "venv", str(environment)], check=True)
+        bin_dir = environment / ("Scripts" if os.name == "nt" else "bin")
+        python = bin_dir / ("python.exe" if os.name == "nt" else "python")
+        subprocess.run(
+            ["uv", "pip", "install", "--python", str(python), str(wheels[0])], check=True
+        )
+        installed = subprocess.run(
+            [str(python), "-I", "-c", "import importlib.metadata as m; "
+             "print(sorted(d.metadata['Name'] for d in m.distributions()))"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        if installed != "['klattwerk-lite', 'numpy']":
+            raise RuntimeError(f"klattwerk-lite pulled in other distributions: {installed}")
+        site = subprocess.run(
+            [str(python), "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        source, lite = (
+            subprocess.run(
+                [str(python), "-I", "-c", script, str(root)],
+                capture_output=True, text=True, cwd=temp, check=True,
+            ).stdout
+            for root in (repo / "src", Path(site))
+        )
+    if source != lite:
+        raise RuntimeError(f"klattwerk-lite render differs:\nsource={source}\nlite={lite}")
+
+
 def run_smoke(dist_dir: Path) -> None:
+    assert_lite_wheel(dist_dir / "lite")
     assert_licence_files(dist_dir)
     wheels = sorted(dist_dir.resolve().glob("*.whl"))
     if len(wheels) != 2:

@@ -1,6 +1,6 @@
 [project]
 name = "klattwerk"
-version = "0.2.0"
+version = "0.2.1"
 description = "A modern Klatt-style parametric voice synthesizer with analysis-by-synthesis validation"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -39,6 +39,8 @@ dev = [
 
 [tool.uv.workspace]
 members = ["python/klattwerk-analysis"]
+# Built on its own by `make lite-wheel`; it installs the same `klattwerk` package.
+exclude = ["python/klattwerk-lite"]
 
 [tool.uv.sources]
 klattwerk-analysis = { workspace = true }

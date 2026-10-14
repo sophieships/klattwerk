@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import wave
 from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 
 REF_DB = 60.0
 
@@ -49,10 +49,22 @@ def render_wav_bytes(
     normalize: bool = True,
     peak: float = 0.95,
 ) -> bytes:
-    """Encode mono float samples as an in-memory 16-bit PCM WAV."""
+    """Encode mono float samples as an in-memory 16-bit PCM WAV.
+
+    Quantization rounds to the nearest 32-bit step and truncates to 16 bits,
+    ``floor(rint(x * 2**31) / 2**16)`` with full scale clipped to 32767. That is
+    libsndfile's double-to-PCM16 conversion, so files written before the
+    encoder moved to the standard library keep their exact bytes.
+    """
     x = np.asarray(samples, dtype=np.float64)
     max_abs = float(np.max(np.abs(x))) if len(x) else 0.0
     x = x * (peak / max_abs) if normalize and max_abs > 0.0 else np.clip(x, -1.0, 1.0)
+    pcm32 = np.clip(np.rint(x * 2.0**31), -(2.0**31), 2.0**31 - 1).astype(np.int64)
+    pcm16 = (pcm32 >> 16).astype("<i2")
     output = BytesIO()
-    sf.write(output, x, sample_rate, format="WAV", subtype="PCM_16")
+    with wave.open(output, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        wav.writeframes(pcm16.tobytes())
     return output.getvalue()
