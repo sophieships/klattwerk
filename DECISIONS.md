@@ -28,7 +28,7 @@ written · **R** = repository-level choice made during Gate 0 with no ADR.
 | # | Date | Decision | Decided by | Kind | Reference |
 |---|---|---|---|---|---|
 | D-001 | 2026-08-02 | Public name is `klattwerk`; the codename `twerk` is retired and must not appear in any file except when discussing the source specification's own history | coordinator | A | ADR-005 |
-| D-002 | 2026-08-02 | Frozen public identifiers: renderer package and lab CLI `klattwerk`; conformance renderer CLI `klattwerk-lite`; analyzer distribution `klattwerk-analysis` (import `klattwerk_analysis`, CLI `klattwerk-analyze`); validation CLI `klattwerk-validate` | coordinator | R | `docs/IMPLEMENTATION_PLAN.md` |
+| D-002 | 2026-08-02 | Frozen public identifiers: renderer package and lab CLI `klattwerk`; conformance renderer CLI `klattwerk-render`; analyzer distribution `klattwerk-analysis` (import `klattwerk_analysis`, CLI `klattwerk-analyze`); validation CLI `klattwerk-validate` | coordinator | R | `docs/IMPLEMENTATION_PLAN.md` |
 | D-003 | 2026-08-02 | Schema identifier is `klattwerk.voice/v1`; model identifier is `cascade-klatt-v1`; the two version independently (`schema_version` governs serialization, `model_version` governs audible semantics) | coordinator | R | spec §5.3 |
 | D-004 | 2026-08-02 | Renderer and analyzer are both Python, in separate distributions, with the import boundary enforced by a failing-if-violated test rather than by convention | coordinator | A | ADR-001 |
 | D-005 | 2026-08-02 | PRNG is a project-owned `xoshiro256**` with SHA-256 named-stream derivation and checked-in test vectors; no third-party RNG whose sequence can move with a dependency version | coordinator | A | ADR-002 |

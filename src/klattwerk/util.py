@@ -59,7 +59,8 @@ def render_wav_bytes(
     x = np.asarray(samples, dtype=np.float64)
     max_abs = float(np.max(np.abs(x))) if len(x) else 0.0
     x = x * (peak / max_abs) if normalize and max_abs > 0.0 else np.clip(x, -1.0, 1.0)
-    pcm32 = np.clip(np.rint(x * 2.0**31), -(2.0**31), 2.0**31 - 1).astype(np.int64)
+    scaled = np.nan_to_num(x * 2.0**31, nan=0.0)  # libsndfile writes NaN as 0
+    pcm32 = np.clip(np.rint(scaled), -(2.0**31), 2.0**31 - 1).astype(np.int64)
     pcm16 = (pcm32 >> 16).astype("<i2")
     output = BytesIO()
     with wave.open(output, "wb") as wav:

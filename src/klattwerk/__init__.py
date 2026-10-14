@@ -31,6 +31,10 @@ def __getattr__(name: str) -> Any:
         return getattr(analyze, name)
     raise AttributeError(f"module 'klattwerk' has no attribute {name!r}")
 
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | _ANALYSIS_NAMES)
+
 __all__ = [
     "PROFILES",
     "VOWELS",

@@ -46,3 +46,9 @@ def test_render_wav_bytes_equals_soundfile_pcm16() -> None:
     reference = BytesIO()
     sf.write(reference, samples, 44100, format="WAV", subtype="PCM_16")
     assert render_wav_bytes(samples, 44100, normalize=False) == reference.getvalue()
+
+
+def test_render_wav_bytes_writes_nan_as_silence() -> None:
+    with np.errstate(invalid="raise"):
+        encoded = render_wav_bytes(np.array([np.nan, 0.5]), 8000, normalize=False)
+    assert encoded[-4:] == b"\x00\x00\x00\x40"
