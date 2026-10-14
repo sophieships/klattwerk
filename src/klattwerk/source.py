@@ -25,8 +25,8 @@ from dataclasses import dataclass
 from math import ceil
 
 import numpy as np
-from scipy import signal
 
+from klattwerk.filters import all_pole
 from klattwerk.params import SynthConfig
 from klattwerk.util import db_to_lin
 
@@ -149,22 +149,11 @@ def _apply_tilt(x: np.ndarray, tl: np.ndarray, config: SynthConfig) -> np.ndarra
     if x.size == 0 or not np.any(tl > 0.0):
         return x.copy()
     sr = config.sample_rate
-    if np.ptp(tl) == 0.0:
-        c = _tilt_pole(float(tl[0]), sr)
-        return signal.lfilter([1.0 - c], [1.0, -c], x)
     hop = config.hop
-    n_frames = tl.size
-    y = np.empty_like(x)
-    state = 0.0
-    for start in range(0, x.size, hop):
-        frame = min(start // hop, n_frames - 1)
-        c = _tilt_pole(float(tl[frame]), sr)
-        chunk, _ = signal.lfilter(
-            [1.0 - c], [1.0, -c], x[start : start + hop], zi=np.array([c * state])
-        )
-        y[start : start + hop] = chunk
-        state = float(chunk[-1])
-    return y
+    n_blocks = -(-x.size // hop)  # ceil(n / hop)
+    frames = np.minimum(np.arange(n_blocks), tl.size - 1)
+    poles = np.array([_tilt_pole(float(tl[frame]), sr) for frame in frames])
+    return all_pole(x, 1.0 - poles, poles, np.zeros_like(poles), hop)
 
 
 def _voiced_pulses(
@@ -271,7 +260,7 @@ def _aspiration_noise(
     """
     noise = rng.standard_normal(n_samples)
     c = _tilt_pole(_ASPIRATION_TILT_DB, config.sample_rate)
-    noise = signal.lfilter([1.0 - c], [1.0, -c], noise)
+    noise = all_pole(noise, np.array([1.0 - c]), np.array([c]), np.zeros(1), noise.size or 1)
     gain = np.repeat(np.asarray(db_to_lin(params["ah"]), dtype=np.float64), config.hop)
     if gain.size < n_samples:
         gain = np.concatenate([gain, np.full(n_samples - gain.size, gain[-1])])

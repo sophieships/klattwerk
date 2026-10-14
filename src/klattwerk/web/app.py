@@ -247,7 +247,7 @@ def create_app() -> FastAPI:
         The configured application; run it with
         ``uvicorn.run(create_app(), ...)``.
     """
-    app = FastAPI(title="klattwerk control room", version="0.2.0")
+    app = FastAPI(title="klattwerk control room", version="0.2.1")
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:

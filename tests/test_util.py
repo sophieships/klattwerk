@@ -28,3 +28,27 @@ def test_render_wav_bytes_encodes_empty_audio() -> None:
     decoded, sample_rate = sf.read(BytesIO(encoded))
     assert sample_rate == 44100
     assert decoded.size == 0
+
+
+def test_render_wav_bytes_quantizes_like_libsndfile_pcm16() -> None:
+    """Hand-built 8 kHz file: 0.5 -> 16384, -0.5 -> -16384, full scale clips to 32767."""
+    encoded = render_wav_bytes(np.array([0.0, 0.5, -0.5, 1.0]), 8000, normalize=False)
+    assert encoded == (
+        b"RIFF,\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00"
+        b"@\x1f\x00\x00\x80>\x00\x00\x02\x00\x10\x00data\x08\x00\x00\x00"
+        b"\x00\x00\x00\x40\x00\xc0\xff\x7f"
+    )
+
+
+def test_render_wav_bytes_equals_soundfile_pcm16() -> None:
+    """The standard-library encoder writes the bytes SoundFile wrote before it."""
+    samples = np.random.default_rng(11).uniform(-1.0, 1.0, 50000)
+    reference = BytesIO()
+    sf.write(reference, samples, 44100, format="WAV", subtype="PCM_16")
+    assert render_wav_bytes(samples, 44100, normalize=False) == reference.getvalue()
+
+
+def test_render_wav_bytes_writes_nan_as_silence() -> None:
+    with np.errstate(invalid="raise"):
+        encoded = render_wav_bytes(np.array([np.nan, 0.5]), 8000, normalize=False)
+    assert encoded[-4:] == b"\x00\x00\x00\x40"

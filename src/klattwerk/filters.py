@@ -9,7 +9,6 @@ characteristic approximating the lip/free-field transfer.
 from __future__ import annotations
 
 import numpy as np
-from scipy.signal import lfilter, lfiltic
 
 from klattwerk.params import SynthConfig
 
@@ -55,9 +54,9 @@ def apply_cascade(
     each block the resonator coefficients are taken from the corresponding
     frame row (clamped to the last row when the signal outruns the parameter
     arrays) and each resonator continues from its carried state, so constant
-    parameters reproduce a single continuous :func:`scipy.signal.lfilter`
-    run exactly, and time-varying parameters update at frame boundaries
-    without state resets.  The final partial block is processed as-is.
+    parameters reproduce a single continuous filter run exactly, and
+    time-varying parameters update at frame boundaries without state resets.
+    The final partial block is processed as-is.
 
     Parameters
     ----------
@@ -111,29 +110,62 @@ def apply_cascade(
     coef_b = 2.0 * np.exp(-np.pi * bw * t) * np.cos(2.0 * np.pi * fr * t)
     coef_a = 1.0 - coef_b - coef_c
 
-    out = np.empty(n, dtype=np.float64)
-    # Physical resonator state: [y[n-1], y[n-2]] per resonator.  Rebuilding
-    # zi from past outputs via lfiltic continues the Klatt difference
-    # equation across coefficient changes (the numerator is order zero, so
-    # past outputs fully determine the state).
-    y_hist = np.zeros((n_res, 2), dtype=np.float64)
-    for i in range(n_blocks):
-        lo = i * hop
-        hi = min(lo + hop, n)
-        seg = x[lo:hi]
-        for k in range(n_res):
-            b_num = np.array([coef_a[i, k]])
-            a_den = np.array([1.0, -coef_b[i, k], -coef_c[i, k]])
-            zi = lfiltic(b_num, a_den, y_hist[k])
-            seg, _ = lfilter(b_num, a_den, seg, zi=zi)
-            if seg.shape[0] >= 2:
-                y_hist[k, 0] = seg[-1]
-                y_hist[k, 1] = seg[-2]
-            else:  # length-1 final block: shift history by one sample
-                y_hist[k, 1] = y_hist[k, 0]
-                y_hist[k, 0] = seg[-1]
-        out[lo:hi] = seg
-    return out
+    # The cascade is linear and each resonator's state depends only on its own
+    # past outputs, so filtering the whole signal one resonator at a time equals
+    # interleaving resonators block by block.
+    for k in range(n_res):
+        x = all_pole(x, coef_a[:, k], coef_b[:, k], coef_c[:, k], hop)
+    return x
+
+
+def all_pole(
+    x: np.ndarray,
+    a: np.ndarray,
+    b: np.ndarray,
+    c: np.ndarray,
+    hop: int,
+) -> np.ndarray:
+    """Run ``y[n] = a*x[n] + b*y[n-1] + c*y[n-2]`` with block-varying coefficients.
+
+    Block ``i`` covers samples ``[i*hop, (i+1)*hop)`` and uses coefficient row
+    ``min(i, len(a) - 1)``; the output history carries across block boundaries,
+    so constant coefficients reproduce one continuous filter run. A one-pole
+    low-pass is the case ``c = 0``. The sum is evaluated as
+    ``(c*y[n-2] + b*y[n-1]) + a*x[n]`` in binary64 without fused multiply-add,
+    the operation order of ``scipy.signal.lfilter`` for an order-zero
+    numerator; a SciPy build that contracts to FMA differs in the last bits.
+
+    Parameters
+    ----------
+    x : np.ndarray
+        Input signal, one-dimensional.
+    a, b, c : np.ndarray
+        Per-block coefficients, equal non-zero lengths.
+    hop : int
+        Block length in samples (positive).
+
+    Returns
+    -------
+    np.ndarray
+        Filtered signal, float64, same length as ``x``.
+    """
+    xs = np.asarray(x, dtype=np.float64).tolist()
+    a_rows = np.atleast_1d(np.asarray(a, dtype=np.float64)).tolist()
+    b_rows = np.atleast_1d(np.asarray(b, dtype=np.float64)).tolist()
+    c_rows = np.atleast_1d(np.asarray(c, dtype=np.float64)).tolist()
+    n = len(xs)
+    last = len(a_rows) - 1
+    out = [0.0] * n
+    y1 = y2 = 0.0
+    for lo in range(0, n, hop):
+        i = min(lo // hop, last)
+        ai, bi, ci = a_rows[i], b_rows[i], c_rows[i]
+        for k in range(lo, min(lo + hop, n)):
+            y0 = ci * y2 + bi * y1 + ai * xs[k]
+            out[k] = y0
+            y2 = y1
+            y1 = y0
+    return np.array(out, dtype=np.float64)
 
 
 def radiation(x: np.ndarray) -> np.ndarray:
