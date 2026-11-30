@@ -118,8 +118,7 @@ class ScalarEstimate:
                 raise ValueError(f"details keys must be strings, got {key!r}")
             if isinstance(entry, bool) or not isinstance(entry, int | float | str):
                 raise ValueError(
-                    f"details[{key!r}] must be a float, int, or str, "
-                    f"got {type(entry).__name__}"
+                    f"details[{key!r}] must be a float, int, or str, got {type(entry).__name__}"
                 )
             if isinstance(entry, float) and not math.isfinite(entry):
                 raise ValueError(

@@ -226,8 +226,7 @@ def integrity_report(samples: np.ndarray, sample_rate_hz: int) -> IntegrityRepor
         issues.append("empty signal: zero samples")
     if nonfinite_sample_count:
         issues.append(
-            f"{nonfinite_sample_count} non-finite sample(s): "
-            "always a defect in the producing chain"
+            f"{nonfinite_sample_count} non-finite sample(s): always a defect in the producing chain"
         )
     if clipped_sample_count:
         issues.append(

@@ -122,9 +122,7 @@ def _probe_signal(sample_rate_hz: int = 44100, duration_s: float = 0.8) -> np.nd
     for frequency, bandwidth in ((500.0, 80.0), (1500.0, 120.0), (2500.0, 160.0)):
         radius = math.exp(-math.pi * bandwidth / sample_rate_hz)
         theta = 2.0 * math.pi * frequency / sample_rate_hz
-        x = sps.lfilter(
-            [1.0 - radius], [1.0, -2.0 * radius * math.cos(theta), radius * radius], x
-        )
+        x = sps.lfilter([1.0 - radius], [1.0, -2.0 * radius * math.cos(theta), radius * radius], x)
     x = 0.5 * x / float(np.max(np.abs(x)))
     rng = np.random.default_rng(42)
     return x + 5e-4 * rng.standard_normal(n)
@@ -222,9 +220,7 @@ def _imports(tree: ast.Module) -> list[tuple[str, int, int]]:
     found: list[tuple[str, int, int]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            found.extend(
-                (alias.name.split(".", 1)[0], 0, node.lineno) for alias in node.names
-            )
+            found.extend((alias.name.split(".", 1)[0], 0, node.lineno) for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             root = (node.module or "").split(".", 1)[0]
             found.append((root, node.level, node.lineno))
@@ -262,16 +258,12 @@ def _soundfile_aliases(tree: ast.Module) -> set[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             aliases.update(
-                alias.asname or alias.name
-                for alias in node.names
-                if alias.name == "soundfile"
+                alias.asname or alias.name for alias in node.names if alias.name == "soundfile"
             )
     return aliases
 
 
-def _file_read_calls(
-    tree: ast.Module, soundfile_names: set[str]
-) -> tuple[list[str], list[str]]:
+def _file_read_calls(tree: ast.Module, soundfile_names: set[str]) -> tuple[list[str], list[str]]:
     """Split a module's file-reading call sites into (generic, soundfile).
 
     Generic reads are ``open(...)`` and any attribute call from

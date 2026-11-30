@@ -667,10 +667,7 @@ def test_cycle_count_fixed_point_converges_and_is_stable_under_target_change() -
     for resolution in (base, nudged):
         assert resolution.n_target_cycles == JITTER_N_CYCLES
         assert resolution.fixed_point_iterations >= 1
-        assert (
-            resolution.fixed_point_iterations
-            <= constants.CYCLE_COUNT_FIXED_POINT_MAX_ITERATIONS
-        )
+        assert resolution.fixed_point_iterations <= constants.CYCLE_COUNT_FIXED_POINT_MAX_ITERATIONS
     # The two nonzero targets genuinely solved different scales on the same stable count.
     assert base.solved_scale != nudged.solved_scale
     assert base.centering_constant == nudged.centering_constant

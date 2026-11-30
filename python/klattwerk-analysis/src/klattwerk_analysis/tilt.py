@@ -237,9 +237,7 @@ def _harmonic_levels(
     return np.array(points_f), np.array(points_db), n_dropped
 
 
-def _welch_levels(
-    x: np.ndarray, sample_rate_hz: float
-) -> tuple[np.ndarray, np.ndarray, int]:
+def _welch_levels(x: np.ndarray, sample_rate_hz: float) -> tuple[np.ndarray, np.ndarray, int]:
     """Floor-gated envelope samples from a smoothed periodogram (no F0).
 
     Welch PSD, then band-averaged levels at 25 log-spaced centers across the

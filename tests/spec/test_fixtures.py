@@ -169,9 +169,7 @@ def test_corpus_spans_the_appendix_a4_patterns() -> None:
 
 
 def test_both_supported_sample_rates_appear() -> None:
-    rates = {
-        int(_document(path)["render"].get("sample_rate_hz", 48000)) for path in VALID_FILES
-    }
+    rates = {int(_document(path)["render"].get("sample_rate_hz", 48000)) for path in VALID_FILES}
     assert rates == {44100, 48000}, f"valid corpus covers sample rates {sorted(rates)}"
 
 
@@ -261,8 +259,7 @@ def test_invalid_fixture_header_is_complete(path: Path) -> None:
     )
     assert header["validation-mode"] in _MODES
     assert header["location"].startswith("/"), (
-        f"{path.name} must declare the JSON pointer the error carries; got"
-        f" {header['location']!r}"
+        f"{path.name} must declare the JSON pointer the error carries; got {header['location']!r}"
     )
     assert _PLAUSIBILITY_MARKER in _header_text(path), (
         f"{path.name} must explain why a human would plausibly write this mistake"
@@ -276,8 +273,7 @@ def test_invalid_fixture_filename_names_its_code(path: Path) -> None:
     assert separator, f"{path.name} must be named <error_code>__<slug>.yaml"
     assert slug, f"{path.name} needs a slug after the error code"
     assert prefix == _header(path)["expected-error"], (
-        f"{path.name} is filed under {prefix!r} but declares"
-        f" {_header(path)['expected-error']!r}"
+        f"{path.name} is filed under {prefix!r} but declares {_header(path)['expected-error']!r}"
     )
 
 
@@ -292,8 +288,7 @@ def test_invalid_fixture_rejected_with_declared_code(path: Path) -> None:
     error = excinfo.value
 
     assert error.code == expected, (
-        f"{path.name} was rejected as {error.code} at {error.pointer}, but declares"
-        f" {expected}"
+        f"{path.name} was rejected as {error.code} at {error.pointer}, but declares {expected}"
     )
     assert error.pointer == header["location"], (
         f"{path.name} declares location {header['location']!r} but the error points at"

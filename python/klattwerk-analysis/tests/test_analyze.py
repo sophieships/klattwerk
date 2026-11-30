@@ -224,9 +224,7 @@ class TestVoicingConfidenceScaling:
         assert shimmer.confidence <= vf + 1e-12
         assert shimmer.details["voiced_fraction"] == pytest.approx(vf)
 
-    def test_fully_voiced_signal_keeps_high_confidence(
-        self, voiced_result: AnalysisResult
-    ) -> None:
+    def test_fully_voiced_signal_keeps_high_confidence(self, voiced_result: AnalysisResult) -> None:
         # Coverage scaling must not punish a signal that is voiced throughout.
         assert voiced_result.f0_voiced_fraction > 0.9
         assert voiced_result.jitter_local_pct.confidence > 0.5

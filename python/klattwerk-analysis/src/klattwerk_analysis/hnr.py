@@ -145,9 +145,7 @@ def hnr_track(
     if sample_rate_hz <= 0:
         raise ValueError(f"sample_rate_hz must be positive, got {sample_rate_hz}")
     if not (0.0 < f0_min_hz < f0_max_hz):
-        raise ValueError(
-            f"need 0 < f0_min_hz < f0_max_hz, got {f0_min_hz!r} and {f0_max_hz!r}"
-        )
+        raise ValueError(f"need 0 < f0_min_hz < f0_max_hz, got {f0_min_hz!r} and {f0_max_hz!r}")
     if f0_max_hz > sample_rate_hz / 4.0:
         raise ValueError(
             f"f0_max_hz={f0_max_hz!r} leaves fewer than 4 samples per period "

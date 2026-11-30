@@ -109,6 +109,7 @@ def _make_spec(*, seed: int = 0, jitter_pct: float = 0.0, shimmer_pct: float = 0
 
 # --- WAV export (§16.2) --------------------------------------------------------------------
 
+
 def test_wav_header_is_ieee_float_mono() -> None:
     """The RIFF layout parsed independently: fmt tag 3, mono, 32-bit, fact count."""
     rng = np.random.default_rng(3)
@@ -159,6 +160,7 @@ def test_wav_encoding_is_deterministic() -> None:
 
 # --- level metrics (§16.3) -----------------------------------------------------------------
 
+
 def test_level_metrics_on_a_known_signal() -> None:
     """Peak, RMS, DC, clipped and nonfinite counts on a constructed waveform."""
     n = round(DURATION_S * SAMPLE_RATE_HZ)
@@ -175,9 +177,7 @@ def test_level_metrics_on_a_known_signal() -> None:
     assert metrics.steady_state_region_s == (margin, DURATION_S - margin)
     times = np.arange(n) / SAMPLE_RATE_HZ
     inside = (times >= margin) & (times <= DURATION_S - margin)
-    assert metrics.rms_steady_state == pytest.approx(
-        np.sqrt(np.mean(np.square(x[inside])))
-    )
+    assert metrics.rms_steady_state == pytest.approx(np.sqrt(np.mean(np.square(x[inside]))))
 
     with_nan = x.copy()
     with_nan[5] = np.nan
@@ -185,6 +185,7 @@ def test_level_metrics_on_a_known_signal() -> None:
 
 
 # --- manifest (§16.3) ----------------------------------------------------------------------
+
 
 @pytest.fixture(scope="module")
 def perturbed_manifest_bundle(tmp_path_factory):

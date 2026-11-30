@@ -241,9 +241,7 @@ class PhaseIntegral:
         # Segment boundaries: t = 0 plus every knot strictly inside (0, inf). Each
         # resulting segment lies within one knot interval (or a held region), so the
         # baseline is a single linear piece on it.
-        starts = np.asarray(
-            [0.0] + [float(t) for t in knot_times if t > 0.0], dtype=np.float64
-        )
+        starts = np.asarray([0.0] + [float(t) for t in knot_times if t > 0.0], dtype=np.float64)
         n_segments = int(starts.size)
 
         values = np.asarray(f0.evaluate(starts), dtype=np.float64)

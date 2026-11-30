@@ -209,9 +209,7 @@ class TestAllPole:
     def test_block_coefficients_and_carried_history(self) -> None:
         """Hand-worked: rows switch every two samples; the last row covers the tail."""
         x = np.array([1.0, 0.0, 2.0, 0.0, 3.0])
-        y = all_pole(
-            x, np.array([0.5, 1.0]), np.array([0.5, 0.5]), np.array([0.25, 0.0]), hop=2
-        )
+        y = all_pole(x, np.array([0.5, 1.0]), np.array([0.5, 0.5]), np.array([0.25, 0.0]), hop=2)
         # y0 = 0.5*1; y1 = 0.5*0.5; y2 = 0.5*0.25 + 1*2 (row 2 uses y1 as history);
         # y3 = 0.5*2.125; y4 = 0.5*1.0625 + 3.
         assert y.tolist() == [0.5, 0.25, 2.125, 1.0625, 3.53125]
@@ -230,8 +228,9 @@ class TestAllPole:
         history = np.zeros(2)
         for i in range(n_blocks):
             den = [1.0, -b[i], -c[i]]
-            seg, _ = lfilter([a[i]], den, x[i * hop : (i + 1) * hop],
-                             zi=lfiltic([a[i]], den, history))
+            seg, _ = lfilter(
+                [a[i]], den, x[i * hop : (i + 1) * hop], zi=lfiltic([a[i]], den, history)
+            )
             ref[i * hop : (i + 1) * hop] = seg
             history = np.array([seg[-1], seg[-2]])
         assert np.allclose(all_pole(x, a, b, c, hop), ref, rtol=1e-12, atol=1e-13)

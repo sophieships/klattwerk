@@ -108,9 +108,9 @@ def canonicalize(
 @app.command()
 def render(
     spec_path: Annotated[Path, typer.Argument(help="Voice specification (JSON or YAML).")],
-    output: Annotated[
-        Path, typer.Option("--output", "-o", help="Output WAV path.")
-    ] = Path("render.wav"),
+    output: Annotated[Path, typer.Option("--output", "-o", help="Output WAV path.")] = Path(
+        "render.wav"
+    ),
     manifest_path: Annotated[
         Path | None,
         typer.Option(

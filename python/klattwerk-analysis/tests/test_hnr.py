@@ -67,15 +67,11 @@ def _scale_noise_to_target(
 @pytest.mark.parametrize("sample_rate_hz", SAMPLE_RATES)
 @pytest.mark.parametrize("f0_hz", F0S)
 @pytest.mark.parametrize("target_db", HNR_TARGETS_DB)
-def test_hnr_accuracy_on_known_ratios(
-    sample_rate_hz: int, f0_hz: float, target_db: float
-) -> None:
+def test_hnr_accuracy_on_known_ratios(sample_rate_hz: int, f0_hz: float, target_db: float) -> None:
     """Measured HNR matches the exactly known constructed ratio."""
     harmonic = _harmonic_complex(f0_hz, sample_rate_hz, DURATION_S, seed=11)
     rng = np.random.default_rng(1000 + sample_rate_hz + int(f0_hz) + int(target_db))
-    noise, true_db = _scale_noise_to_target(
-        harmonic, rng.standard_normal(harmonic.size), target_db
-    )
+    noise, true_db = _scale_noise_to_target(harmonic, rng.standard_normal(harmonic.size), target_db)
 
     estimate = summarize_hnr(hnr_track(harmonic + noise, sample_rate_hz))
     assert estimate.status == "ok"

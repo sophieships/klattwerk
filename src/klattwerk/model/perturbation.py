@@ -867,9 +867,7 @@ def resolve_shimmer(schedule: CycleSchedule, spec: VoiceSpec) -> ShimmerResoluti
     if target_pct == 0.0:
         gains = np.ones(n_scheduled, dtype=np.float64)
         achieved_pct = (
-            local_shimmer_pct(gains[:n_target])
-            if n_target >= MIN_CYCLES_FOR_PERTURBATION
-            else 0.0
+            local_shimmer_pct(gains[:n_target]) if n_target >= MIN_CYCLES_FOR_PERTURBATION else 0.0
         )
         return ShimmerResolution(
             n_target_cycles=n_target,

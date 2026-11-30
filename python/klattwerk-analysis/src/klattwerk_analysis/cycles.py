@@ -515,9 +515,7 @@ def _bl_values(samples: np.ndarray, positions: np.ndarray) -> np.ndarray:
     indices = base[:, None] + offsets[None, :]
     distances = positions[:, None] - indices
     in_support = np.abs(distances) < _INTERP_HALF_WIDTH
-    taper = np.where(
-        in_support, 0.5 * (1.0 + np.cos(np.pi * distances / _INTERP_HALF_WIDTH)), 0.0
-    )
+    taper = np.where(in_support, 0.5 * (1.0 + np.cos(np.pi * distances / _INTERP_HALF_WIDTH)), 0.0)
     valid = (indices >= 0) & (indices < samples.size)
     kernel = np.sinc(distances) * taper * valid
     return (samples[np.clip(indices, 0, samples.size - 1)] * kernel).sum(axis=1)

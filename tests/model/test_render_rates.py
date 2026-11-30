@@ -133,12 +133,8 @@ def test_cycle_schedule_is_rate_independent_bit_for_bit() -> None:
     schedule_b = at_48k.source.schedule
     assert schedule_a.n_target_cycles == schedule_b.n_target_cycles
     assert schedule_a.region_s == schedule_b.region_s
-    assert (
-        schedule_a.target_periods_s().tobytes() == schedule_b.target_periods_s().tobytes()
-    )
-    assert (
-        schedule_a.target_amplitudes().tobytes() == schedule_b.target_amplitudes().tobytes()
-    )
+    assert schedule_a.target_periods_s().tobytes() == schedule_b.target_periods_s().tobytes()
+    assert schedule_a.target_amplitudes().tobytes() == schedule_b.target_amplitudes().tobytes()
     n_target = schedule_a.n_target_cycles
     for event_a, event_b in zip(
         schedule_a.events[:n_target], schedule_b.events[:n_target], strict=True

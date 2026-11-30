@@ -67,9 +67,8 @@ def test_canonicalize_emits_the_hashed_byte_stream(tmp_path) -> None:
     to_file = runner.invoke(app, ["canonicalize", str(VALID_SPEC), "--output", str(out)])
     assert to_file.exit_code == 0
     assert out.read_text(encoding="utf-8") == expected
-    assert (
-        hashlib.sha256(expected.encode("utf-8")).hexdigest()
-        == spec_sha256(load_voice_spec(VALID_SPEC))
+    assert hashlib.sha256(expected.encode("utf-8")).hexdigest() == spec_sha256(
+        load_voice_spec(VALID_SPEC)
     )
 
 
@@ -83,13 +82,8 @@ def test_render_writes_wav_and_binding_manifest(tmp_path) -> None:
     assert wav_path.exists() and manifest_path.exists()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_render_manifest(manifest)
-    assert (
-        manifest["hashes"]["wav_sha256"]
-        == hashlib.sha256(wav_path.read_bytes()).hexdigest()
-    )
-    assert manifest["hashes"]["input_spec_sha256"] == spec_sha256(
-        load_voice_spec(VALID_SPEC)
-    )
+    assert manifest["hashes"]["wav_sha256"] == hashlib.sha256(wav_path.read_bytes()).hexdigest()
+    assert manifest["hashes"]["input_spec_sha256"] == spec_sha256(load_voice_spec(VALID_SPEC))
     spec = load_voice_spec(VALID_SPEC)
     assert manifest["render"]["n_output_samples"] == round(
         spec.render.duration_s * spec.render.sample_rate_hz
@@ -132,7 +126,5 @@ def test_dev_oversampling_is_refused_without_the_flag(tmp_path) -> None:
     )
     assert permitted.exit_code == 0, permitted.output
     assert wav_path.exists()
-    manifest = json.loads(
-        (tmp_path / "voice.wav.manifest.json").read_text(encoding="utf-8")
-    )
+    manifest = json.loads((tmp_path / "voice.wav.manifest.json").read_text(encoding="utf-8"))
     assert manifest["render"]["source_oversample_factor"] == 4

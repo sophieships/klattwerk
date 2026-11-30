@@ -237,11 +237,8 @@ def _max_slope_measurement(sample_rate_hz: float) -> dict[str, float]:
     return {
         "cascade_rel_rms_db": 20.0 * math.log10(_rms(difference) / _rms(reference)),
         "cascade_max_abs": float(np.max(np.abs(difference))),
-        "cascade_max_abs_over_peak": float(
-            np.max(np.abs(difference)) / np.max(np.abs(reference))
-        ),
-        "section_rel_rms_db": 20.0
-        * math.log10(_rms(section_difference) / _rms(section_reference)),
+        "cascade_max_abs_over_peak": float(np.max(np.abs(difference)) / np.max(np.abs(reference))),
+        "section_rel_rms_db": 20.0 * math.log10(_rms(section_difference) / _rms(section_reference)),
         "section_max_abs": float(np.max(np.abs(section_difference))),
         "section_max_abs_over_peak": float(
             np.max(np.abs(section_difference)) / np.max(np.abs(section_reference))
@@ -259,12 +256,15 @@ def test_coefficients_match_independent_formula(fs: int) -> None:
     frequencies, bandwidths, got_a, got_b, got_c = _production_sweep(sample_rate)
     want_a, want_b, want_c = ref.recursion_coefficients(frequencies, bandwidths, sample_rate)
     print(f"[sweep] fs={fs}: {frequencies.size} (F, B) sections")
-    _assert_within(f"coeff-a abs error fs={fs}", float(np.max(np.abs(got_a - want_a))),
-                   COEFF_ABS_TOL)
-    _assert_within(f"coeff-b abs error fs={fs}", float(np.max(np.abs(got_b - want_b))),
-                   COEFF_ABS_TOL)
-    _assert_within(f"coeff-c abs error fs={fs}", float(np.max(np.abs(got_c - want_c))),
-                   COEFF_ABS_TOL)
+    _assert_within(
+        f"coeff-a abs error fs={fs}", float(np.max(np.abs(got_a - want_a))), COEFF_ABS_TOL
+    )
+    _assert_within(
+        f"coeff-b abs error fs={fs}", float(np.max(np.abs(got_b - want_b))), COEFF_ABS_TOL
+    )
+    _assert_within(
+        f"coeff-c abs error fs={fs}", float(np.max(np.abs(got_c - want_c))), COEFF_ABS_TOL
+    )
 
 
 # --- pole reconstruction (§11.1 rows 2-3) -------------------------------------------------
@@ -285,22 +285,35 @@ def test_pole_reconstruction_recovers_frequency_and_bandwidth(fs: int) -> None:
         poles[i] = pole
         recovered_f[i], recovered_b[i] = pole_to_frequency_bandwidth(pole, sample_rate)
     del got_b, got_c
-    _assert_within(f"pole-recon frequency abs error [Hz] fs={fs}",
-                   float(np.max(np.abs(recovered_f - frequencies))), POLE_HZ_ABS_TOL)
-    _assert_within(f"pole-recon bandwidth abs error [Hz] fs={fs}",
-                   float(np.max(np.abs(recovered_b - bandwidths))), POLE_HZ_ABS_TOL)
+    _assert_within(
+        f"pole-recon frequency abs error [Hz] fs={fs}",
+        float(np.max(np.abs(recovered_f - frequencies))),
+        POLE_HZ_ABS_TOL,
+    )
+    _assert_within(
+        f"pole-recon bandwidth abs error [Hz] fs={fs}",
+        float(np.max(np.abs(recovered_b - bandwidths))),
+        POLE_HZ_ABS_TOL,
+    )
 
     # Independent inversion of the production pole must recover the same request.
     independent_f, independent_b = ref.frequency_bandwidth_from_pole(poles, sample_rate)
-    _assert_within(f"independent-inverse frequency abs error [Hz] fs={fs}",
-                   float(np.max(np.abs(independent_f - frequencies))), POLE_HZ_ABS_TOL)
-    _assert_within(f"independent-inverse bandwidth abs error [Hz] fs={fs}",
-                   float(np.max(np.abs(independent_b - bandwidths))), POLE_HZ_ABS_TOL)
+    _assert_within(
+        f"independent-inverse frequency abs error [Hz] fs={fs}",
+        float(np.max(np.abs(independent_f - frequencies))),
+        POLE_HZ_ABS_TOL,
+    )
+    _assert_within(
+        f"independent-inverse bandwidth abs error [Hz] fs={fs}",
+        float(np.max(np.abs(independent_b - bandwidths))),
+        POLE_HZ_ABS_TOL,
+    )
 
     # Cross-check the pole location itself against the independent r*e^{j theta} form.
     reference_poles = ref.pole_location(frequencies, bandwidths, sample_rate)
-    _assert_within(f"pole-location abs error fs={fs}",
-                   float(np.max(np.abs(poles - reference_poles))), 1e-9)
+    _assert_within(
+        f"pole-location abs error fs={fs}", float(np.max(np.abs(poles - reference_poles))), 1e-9
+    )
 
 
 # --- complex transfer response (§11.1 row 4) ----------------------------------------------
@@ -329,9 +342,7 @@ def test_transfer_response_isolated_section(fixture_id: str, fs: int) -> None:
             ]
         )
     )
-    got = cascade_response(
-        np.array([frequency]), np.array([bandwidth]), sample_rate, grid
-    )
+    got = cascade_response(np.array([frequency]), np.array([bandwidth]), sample_rate, grid)
     want = ref.frequency_response(frequency, bandwidth, sample_rate, grid)
     _assert_response_match(f"transfer-response {fixture_id} fs={fs}", got, want)
 
@@ -376,8 +387,11 @@ def test_impulse_response_matches_closed_form(fixture_id: str, fs: int) -> None:
     section = resonator_coeffs(frequency, bandwidth, sample_rate)
     got, _ = resonate_static(impulse_probe(n_samples), section)
     want = ref.impulse_response(frequency, bandwidth, sample_rate, n_samples)
-    _assert_within(f"impulse-response {fixture_id} fs={fs} n={n_samples}",
-                   float(np.max(np.abs(got - want))), IMPULSE_ABS_TOL)
+    _assert_within(
+        f"impulse-response {fixture_id} fs={fs} n={n_samples}",
+        float(np.max(np.abs(got - want))),
+        IMPULSE_ABS_TOL,
+    )
 
 
 # --- unity DC gain (§14.2) ---------------------------------------------------------------
@@ -389,15 +403,21 @@ def test_unity_dc_gain_for_every_fixed_section(fs: int) -> None:
     sample_rate = float(fs)
     _, _, coeff_a, coeff_b, coeff_c = _production_sweep(sample_rate)
     dc_gain = coeff_a / (1.0 - coeff_b - coeff_c)
-    _assert_within(f"dc-gain deviation from 1 (sweep) fs={fs}",
-                   float(np.max(np.abs(dc_gain - 1.0))), DC_GAIN_ABS_TOL)
+    _assert_within(
+        f"dc-gain deviation from 1 (sweep) fs={fs}",
+        float(np.max(np.abs(dc_gain - 1.0))),
+        DC_GAIN_ABS_TOL,
+    )
     # And through the diagnostic response evaluated at f = 0 for the named fixtures.
     for fixture_id, (frequency, bandwidth) in sorted(ISOLATED_SECTIONS.items()):
         response = cascade_response(
             np.array([frequency]), np.array([bandwidth]), sample_rate, np.array([0.0])
         )
-        _assert_within(f"dc-gain deviation from 1 ({fixture_id}) fs={fs}",
-                       float(np.abs(response[0] - 1.0)), DC_GAIN_ABS_TOL)
+        _assert_within(
+            f"dc-gain deviation from 1 ({fixture_id}) fs={fs}",
+            float(np.abs(response[0] - 1.0)),
+            DC_GAIN_ABS_TOL,
+        )
 
 
 # --- linearity and superposition (§11.1 row 5, model-v1 §2.3) -----------------------------
@@ -418,19 +438,29 @@ def test_static_linearity_and_superposition(fs: int) -> None:
     out_two = cascade(input_two, formants_arr, bandwidths_arr, sample_rate)
     out_sum = cascade(input_one + input_two, formants_arr, bandwidths_arr, sample_rate)
     residual = out_sum - (out_one + out_two)
-    _assert_within(f"static superposition relative RMS fs={fs}",
-                   _rms(residual) / _rms(out_sum), LINEARITY_REL_RMS_TOL)
-    _assert_within(f"static superposition max abs fs={fs}",
-                   float(np.max(np.abs(residual))), LINEARITY_ABS_TOL)
+    _assert_within(
+        f"static superposition relative RMS fs={fs}",
+        _rms(residual) / _rms(out_sum),
+        LINEARITY_REL_RMS_TOL,
+    )
+    _assert_within(
+        f"static superposition max abs fs={fs}", float(np.max(np.abs(residual))), LINEARITY_ABS_TOL
+    )
 
     # Homogeneity with a non-dyadic scale, so the scaling genuinely re-rounds.
     scale = 1.0 / 3.0
     out_scaled = cascade(scale * input_one, formants_arr, bandwidths_arr, sample_rate)
     residual_scale = out_scaled - scale * out_one
-    _assert_within(f"static homogeneity relative RMS fs={fs}",
-                   _rms(residual_scale) / _rms(out_scaled), LINEARITY_REL_RMS_TOL)
-    _assert_within(f"static homogeneity max abs fs={fs}",
-                   float(np.max(np.abs(residual_scale))), LINEARITY_ABS_TOL)
+    _assert_within(
+        f"static homogeneity relative RMS fs={fs}",
+        _rms(residual_scale) / _rms(out_scaled),
+        LINEARITY_REL_RMS_TOL,
+    )
+    _assert_within(
+        f"static homogeneity max abs fs={fs}",
+        float(np.max(np.abs(residual_scale))),
+        LINEARITY_ABS_TOL,
+    )
 
 
 @pytest.mark.parametrize("mode", ["block", "per_sample"])
@@ -450,10 +480,16 @@ def test_time_varying_linearity_and_superposition(fs: int, mode: str) -> None:
     out_two = cascade(input_two, formants, bandwidths, sample_rate, mode=mode)
     out_sum = cascade(input_one + input_two, formants, bandwidths, sample_rate, mode=mode)
     residual = out_sum - (out_one + out_two)
-    _assert_within(f"time-varying superposition relative RMS fs={fs} mode={mode}",
-                   _rms(residual) / _rms(out_sum), LINEARITY_REL_RMS_TOL)
-    _assert_within(f"time-varying superposition max abs fs={fs} mode={mode}",
-                   float(np.max(np.abs(residual))), LINEARITY_ABS_TOL)
+    _assert_within(
+        f"time-varying superposition relative RMS fs={fs} mode={mode}",
+        _rms(residual) / _rms(out_sum),
+        LINEARITY_REL_RMS_TOL,
+    )
+    _assert_within(
+        f"time-varying superposition max abs fs={fs} mode={mode}",
+        float(np.max(np.abs(residual))),
+        LINEARITY_ABS_TOL,
+    )
 
 
 # --- randomized stability and finiteness (§11.1 last row, Gate 1) -------------------------
@@ -461,8 +497,7 @@ def test_time_varying_linearity_and_superposition(fs: int, mode: str) -> None:
 
 def test_stability_and_finiteness_over_randomized_valid_sections() -> None:
     """100,000 randomized valid sections: finite coefficients, pole radius < 1, no NaN/Inf."""
-    print(f"[seed] randomized-sections seed={RANDOM_SECTION_SEED:#x} "
-          f"count={RANDOM_SECTION_COUNT}")
+    print(f"[seed] randomized-sections seed={RANDOM_SECTION_SEED:#x} count={RANDOM_SECTION_COUNT}")
     rng = np.random.default_rng(RANDOM_SECTION_SEED)
     count = RANDOM_SECTION_COUNT
     sample_rates = np.where(rng.integers(0, 2, count) == 0, 44100.0, 48000.0)
@@ -500,8 +535,11 @@ def test_stability_and_finiteness_over_randomized_valid_sections() -> None:
     assert np.all(np.isfinite(produced)), "nonfinite production coefficient"
     # -c is the squared pole radius; strict stability for every accepted section.
     assert np.all(-produced[:, 2] < 1.0), "production pole radius >= 1"
-    _assert_within("randomized coeff abs error vs independent formula",
-                   float(np.max(np.abs(produced - reference_coeffs))), COEFF_ABS_TOL)
+    _assert_within(
+        "randomized coeff abs error vs independent formula",
+        float(np.max(np.abs(produced - reference_coeffs))),
+        COEFF_ABS_TOL,
+    )
 
     # Pole route on a subsample, plus actual filtering: finite output everywhere.
     subsample = rng.choice(count, size=2000, replace=False)
@@ -520,8 +558,9 @@ def test_stability_and_finiteness_over_randomized_valid_sections() -> None:
         output, _ = resonate_static(excitation, section)
         assert np.all(np.isfinite(output))
         filtered_peak = max(filtered_peak, float(np.max(np.abs(output))))
-    print(f"[measure] randomized filtered peak over 200 sections x 512 samples: "
-          f"{filtered_peak:.6e}")
+    print(
+        f"[measure] randomized filtered peak over 200 sections x 512 samples: {filtered_peak:.6e}"
+    )
 
 
 # --- rejection paths (§14.4), asserted by ModelErrorCode ----------------------------------
@@ -684,8 +723,9 @@ def test_slow_ramp_produces_no_isolated_clicks(fs: int) -> None:
         local_power = np.convolve(np.square(signal_out), kernel, mode="same")
         local_rms = np.sqrt(local_power / normalization)
         peak_ratio_db = 20.0 * math.log10(float(np.max(np.abs(signal_out) / local_rms)))
-        _assert_within(f"ramp click peak/local-RMS [dB] ({label}) fs={fs}",
-                       peak_ratio_db, CLICK_LIMIT_DB)
+        _assert_within(
+            f"ramp click peak/local-RMS [dB] ({label}) fs={fs}", peak_ratio_db, CLICK_LIMIT_DB
+        )
 
 
 @pytest.mark.parametrize("fs", SAMPLE_RATES)
@@ -748,8 +788,7 @@ def test_chunked_filtering_with_carried_state_matches_single_call(fs: int) -> No
         ("block/16-sample-splits", block_full, block_chunked),
     ):
         max_difference = float(np.max(np.abs(chunked - full)))
-        print(f"[measure] chunked-vs-single max abs diff ({label}) fs={fs}: "
-              f"{max_difference:.6e}")
+        print(f"[measure] chunked-vs-single max abs diff ({label}) fs={fs}: {max_difference:.6e}")
         assert np.array_equal(chunked, full), (
             f"{label} fs={fs}: chunked output differs from single call "
             f"(max abs diff {max_difference:.6e})"
@@ -813,17 +852,17 @@ def test_cascade_magnitude_peak_is_offset_from_pole_frequency(fs: int) -> None:
         low = max(1.0, pole_frequency - 200.0)
         high = min(sample_rate / 2.0 - 1.0, pole_frequency + 200.0)
         grid = np.linspace(low, high, 40001)
-        magnitude = np.abs(
-            cascade_response(formants_arr, bandwidths_arr, sample_rate, grid)
-        )
+        magnitude = np.abs(cascade_response(formants_arr, bandwidths_arr, sample_rate, grid))
         peak_index = int(np.argmax(magnitude))
         assert 0 < peak_index < grid.size - 1, "peak must be interior to the search window"
         left, center, right = magnitude[peak_index - 1 : peak_index + 2]
         vertex = 0.5 * (left - right) / (left - 2.0 * center + right)
         peak_frequency = grid[peak_index] + vertex * (grid[1] - grid[0])
         offsets.append(float(peak_frequency - pole_frequency))
-    print(f"[measure] V-CLOSE12 peak-minus-pole offsets [Hz] fs={fs}: "
-          + ", ".join(f"F{i + 1}: {offset:+.3f}" for i, offset in enumerate(offsets)))
+    print(
+        f"[measure] V-CLOSE12 peak-minus-pole offsets [Hz] fs={fs}: "
+        + ", ".join(f"F{i + 1}: {offset:+.3f}" for i, offset in enumerate(offsets))
+    )
     # Nonzero and bounded for the close pair (F1, F2); report all five above.
     for label, offset in (("F1", offsets[0]), ("F2", offsets[1])):
         assert 1.0 <= abs(offset) <= 100.0, (

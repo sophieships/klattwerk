@@ -166,9 +166,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.extend(["", "## Open blockers", ""])
     for blocker in report["blockers"]:
         if blocker["status"] == "open":
-            lines.append(
-                f"- **{blocker['id']} ({blocker['severity']})** — {blocker['summary']}"
-            )
+            lines.append(f"- **{blocker['id']} ({blocker['severity']})** — {blocker['summary']}")
     lines.extend(
         [
             "",
@@ -191,9 +189,7 @@ def generate_report(
 ) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     blockers = json.loads(BLOCKERS_PATH.read_text(encoding="utf-8"))["blockers"]
-    planned_checks = _checks(
-        valid_count, invalid_count, render_count, output_dir, full_calibration
-    )
+    planned_checks = _checks(valid_count, invalid_count, render_count, output_dir, full_calibration)
     checks = [] if skip_checks else [_run_check(check) for check in planned_checks]
     candidate_passed = bool(checks) and all(check["status"] == "pass" for check in checks)
     open_p1 = sum(
@@ -263,12 +259,17 @@ def main() -> None:
         full_calibration=args.full_calibration,
         skip_checks=args.skip_checks,
     )
-    print(json.dumps({
-        "candidate_checks_passed": report["candidate_checks_passed"],
-        "open_p1_blockers": report["open_p1_blockers"],
-        "public_release_ready": report["public_release_ready"],
-        "report": str(args.output / "release-report.json"),
-    }, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "candidate_checks_passed": report["candidate_checks_passed"],
+                "open_p1_blockers": report["open_p1_blockers"],
+                "public_release_ready": report["public_release_ready"],
+                "report": str(args.output / "release-report.json"),
+            },
+            sort_keys=True,
+        )
+    )
     if report["checks"] and not report["candidate_checks_passed"]:
         raise SystemExit(1)
 

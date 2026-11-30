@@ -237,9 +237,7 @@ def _select_lag(cmndf_row: np.ndarray, tau_min: int, tau_max: int) -> int:
     return tau_min + int(np.argmin(search))
 
 
-def _disambiguate_submultiple(
-    cmndf_row: np.ndarray, tau: int, tau_min: int, tau_max: int
-) -> int:
+def _disambiguate_submultiple(cmndf_row: np.ndarray, tau: int, tau_min: int, tau_max: int) -> int:
     """Prefer the smallest lag with a comparably deep CMNDF minimum.
 
     The fundamental period is the smallest lag at which the signal matches a
@@ -571,9 +569,8 @@ def summarize_f0(
     if summary is None:  # pragma: no cover - unreachable by construction
         return inconclusive("hz", _METHOD, "no confident voiced frames", n_frames=n_frames)
     median_hz, mean_confidence = summary
-    if (
-        median_hz <= f0_min_hz * (1.0 + _BOUNDARY_MEDIAN_REL_TOL)
-        or median_hz >= f0_max_hz * (1.0 - _BOUNDARY_MEDIAN_REL_TOL)
+    if median_hz <= f0_min_hz * (1.0 + _BOUNDARY_MEDIAN_REL_TOL) or median_hz >= f0_max_hz * (
+        1.0 - _BOUNDARY_MEDIAN_REL_TOL
     ):
         return inconclusive(
             "hz",

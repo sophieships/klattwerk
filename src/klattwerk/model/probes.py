@@ -94,8 +94,7 @@ def impulse_probe(n_samples: int, *, amplitude: float = 1.0, position: int = 0) 
     index = int(position)
     if not 0 <= index < length:
         raise IndexError(
-            f"impulse position {index} is outside [0, {length}) for a probe of "
-            f"{length} sample(s)"
+            f"impulse position {index} is outside [0, {length}) for a probe of {length} sample(s)"
         )
     probe = np.zeros(length, dtype=np.float64)
     probe[index] = float(amplitude)

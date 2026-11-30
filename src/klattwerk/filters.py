@@ -88,9 +88,7 @@ def apply_cascade(
     formants = np.atleast_2d(np.asarray(formants, dtype=np.float64))
     bandwidths = np.atleast_2d(np.asarray(bandwidths, dtype=np.float64))
     if formants.shape != bandwidths.shape:
-        raise ValueError(
-            f"formants {formants.shape} and bandwidths {bandwidths.shape} must match"
-        )
+        raise ValueError(f"formants {formants.shape} and bandwidths {bandwidths.shape} must match")
     n_frames, n_res = formants.shape
     if n_frames == 0:
         raise ValueError("need at least one frame of formant parameters")

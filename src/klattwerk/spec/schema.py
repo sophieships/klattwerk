@@ -140,9 +140,7 @@ def _unknown_field_error(error: ValidationError, pointer: str) -> SpecError:
     patterns = list(schema.get("patternProperties", {}))
     instance = error.instance if isinstance(error.instance, Mapping) else {}
     extras = sorted(
-        key
-        for key in instance
-        if key not in known and not any(re.search(p, key) for p in patterns)
+        key for key in instance if key not in known and not any(re.search(p, key) for p in patterns)
     )
     name = extras[0] if extras else "?"
     return SpecError(
@@ -188,9 +186,7 @@ def _translate(error: ValidationError) -> SpecError:
 
     if keyword in _BOUND_KEYWORDS:
         if isinstance(value, float) and not math.isfinite(value):
-            return SpecError(
-                SpecErrorCode.NONFINITE_VALUE, pointer, "value must be finite", value
-            )
+            return SpecError(SpecErrorCode.NONFINITE_VALUE, pointer, "value must be finite", value)
         if "bandwidth_hz" in pointer and isinstance(value, int | float) and value <= 0:
             return SpecError(
                 SpecErrorCode.NONPOSITIVE_BANDWIDTH,
@@ -244,8 +240,7 @@ def _check_finite(node: Any, pointer: str) -> None:
         raise SpecError(
             SpecErrorCode.NONFINITE_VALUE,
             pointer,
-            "every numeric value must be finite; NaN and infinities are rejected"
-            " everywhere",
+            "every numeric value must be finite; NaN and infinities are rejected everywhere",
             node,
         )
     if isinstance(node, Mapping):
@@ -385,9 +380,7 @@ def _check_feasibility(doc: Mapping[str, Any], duration_s: float) -> None:
 
     jitter = source.get("jitter") or {}
     target = float(jitter.get("target_pct", 0.0))
-    deviation = float(
-        jitter.get("max_period_deviation_pct", _DEFAULT_MAX_PERIOD_DEVIATION_PCT)
-    )
+    deviation = float(jitter.get("max_period_deviation_pct", _DEFAULT_MAX_PERIOD_DEVIATION_PCT))
     flutter_pct = float((source.get("flutter") or {}).get("amount_pct", 0.0))
     if target > 0.0 and target > 2.0 * deviation:
         stationary = _is_stationary(Trajectory.from_document(source["f0_hz"]), duration_s)
@@ -417,9 +410,7 @@ def _check_semantics(doc: Mapping[str, Any], reject_knots_outside_render: bool) 
 # ---------------------------------------------------------------------------
 
 
-def validate_voice_document(
-    doc: Any, *, reject_knots_outside_render: bool = False
-) -> None:
+def validate_voice_document(doc: Any, *, reject_knots_outside_render: bool = False) -> None:
     """Validate a parsed ``klattwerk.voice/v1`` document.
 
     Runs the JSON Schema first, then the semantic checks the schema cannot express

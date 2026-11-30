@@ -224,8 +224,10 @@ def test_low_hnr_never_reports_confident_submultiple(f0: float) -> None:
     assert estimate.status in ("ok", "inconclusive")
     if estimate.status == "ok":
         rel_error = abs(estimate.value - f0) / f0
-        print(f"5 dB HNR f0={f0}: {estimate.value:.2f} Hz, rel error {rel_error:.2e} "
-              f"(allowed 2.0e-02), confidence {estimate.confidence:.2f}")
+        print(
+            f"5 dB HNR f0={f0}: {estimate.value:.2f} Hz, rel error {rel_error:.2e} "
+            f"(allowed 2.0e-02), confidence {estimate.confidence:.2f}"
+        )
         assert rel_error < 0.02
         # Explicitly: nowhere near any submultiple of the truth.
         for divisor in (2.0, 3.0, 4.0):
@@ -302,8 +304,10 @@ def test_jittered_pulse_train_tracks_mean_f0() -> None:
     estimate = summarize_f0(track_f0(x, fs))
     assert estimate.status == "ok", estimate.details
     rel_error = abs(estimate.value - true_mean_f0) / true_mean_f0
-    print(f"jitter: estimate {estimate.value:.2f} Hz vs {true_mean_f0:.2f} Hz, "
-          f"rel error {rel_error:.2e} (allowed 1.0e-02)")
+    print(
+        f"jitter: estimate {estimate.value:.2f} Hz vs {true_mean_f0:.2f} Hz, "
+        f"rel error {rel_error:.2e} (allowed 1.0e-02)"
+    )
     assert rel_error < 0.01
 
 

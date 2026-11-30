@@ -58,11 +58,14 @@ def test_dynamic_fixture_has_trackable_f0_and_no_reported_identity_swaps(
         )
         assert error is not None
         assert error.rmse < threshold
-    assert latency_corrected_rmse(
-        tracks.formant_times_s,
-        tracks.formants_hz[:, 4],
-        spec.tract.oral_formants[4].frequency_hz,
-    ) is None
+    assert (
+        latency_corrected_rmse(
+            tracks.formant_times_s,
+            tracks.formants_hz[:, 4],
+            spec.tract.oral_formants[4].frequency_hz,
+        )
+        is None
+    )
 
 
 def test_dynamic_knots_do_not_create_click_outliers() -> None:

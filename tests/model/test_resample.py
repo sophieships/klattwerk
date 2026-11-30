@@ -284,9 +284,7 @@ def test_exact_linear_phase(
 
 
 @pytest.mark.parametrize("factor", SUPPORTED_OVERSAMPLE_FACTORS)
-def test_passband_ripple(
-    factor: int, pinned_designs: dict[int, resample.DecimatorDesign]
-) -> None:
+def test_passband_ripple(factor: int, pinned_designs: dict[int, resample.DecimatorDesign]) -> None:
     """Passband ripple through 0.45*fs stays within the frozen 0.01 dB requirement.
 
     Grid: 6001 points from DC to the passband edge, ~98 points per ripple lobe (lobe
@@ -296,8 +294,10 @@ def test_passband_ripple(
     freqs = np.linspace(0.0, DECIMATOR_PASSBAND_EDGE / factor, 6001)
     magnitude_db = 20.0 * np.log10(np.abs(_reference_dft(design.taps, freqs)))
     ripple_db = float(np.max(np.abs(magnitude_db)))
-    print(f"[measured] M={factor}: passband ripple {ripple_db:.6e} dB "
-          f"(limit {DECIMATOR_PASSBAND_RIPPLE_DB} dB)")
+    print(
+        f"[measured] M={factor}: passband ripple {ripple_db:.6e} dB "
+        f"(limit {DECIMATOR_PASSBAND_RIPPLE_DB} dB)"
+    )
     assert ripple_db <= DECIMATOR_PASSBAND_RIPPLE_DB, f"ripple {ripple_db:.6e} dB"
 
 
@@ -314,8 +314,10 @@ def test_stopband_attenuation(
     freqs = np.linspace(DECIMATOR_STOPBAND_EDGE / factor, 0.5, 40001)
     magnitude_db = 20.0 * np.log10(np.abs(_reference_dft(design.taps, freqs)))
     attenuation_db = float(-np.max(magnitude_db))
-    print(f"[measured] M={factor}: stopband attenuation {attenuation_db:.4f} dB "
-          f"(floor {DECIMATOR_STOPBAND_ATTENUATION_DB} dB)")
+    print(
+        f"[measured] M={factor}: stopband attenuation {attenuation_db:.4f} dB "
+        f"(floor {DECIMATOR_STOPBAND_ATTENUATION_DB} dB)"
+    )
     assert attenuation_db >= DECIMATOR_STOPBAND_ATTENUATION_DB, f"{attenuation_db:.4f} dB"
 
 
@@ -338,9 +340,7 @@ def test_pinned_artifact_digest_matches_index(
     assert entry["group_delay_samples"] == DECIMATOR_GROUP_DELAY_SAMPLES[factor]
 
 
-def test_corrupted_artifact_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_corrupted_artifact_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A tampered or truncated artifact raises DECIMATOR_COEFFICIENT_MISMATCH, never loads."""
     index = json.loads((_ARTIFACT_DIR / "index.json").read_text(encoding="utf-8"))
     shutil.copy(_ARTIFACT_DIR / "index.json", tmp_path / "index.json")
@@ -501,12 +501,12 @@ def test_oversampling_convergence_8x_vs_16x(study_outputs: dict[int, np.ndarray]
     diff_db: dict[int, float] = {}
     for factor in (4, 8):
         delta = study_outputs[factor][lo:hi] - reference
-        diff_db[factor] = float(
-            20.0 * np.log10(np.sqrt(np.mean(delta**2)) / reference_rms)
-        )
-    print(f"[measured] convergence vs 16x reference at f0={_STUDY_F0_HZ} Hz, "
-          f"OQ={_STUDY_OQ}: 8x {diff_db[8]:+.2f} dB, 4x {diff_db[4]:+.2f} dB "
-          f"(threshold {_CONVERGENCE_8X_VS_16X_MAX_DB} dB applies to 8x)")
+        diff_db[factor] = float(20.0 * np.log10(np.sqrt(np.mean(delta**2)) / reference_rms))
+    print(
+        f"[measured] convergence vs 16x reference at f0={_STUDY_F0_HZ} Hz, "
+        f"OQ={_STUDY_OQ}: 8x {diff_db[8]:+.2f} dB, 4x {diff_db[4]:+.2f} dB "
+        f"(threshold {_CONVERGENCE_8X_VS_16X_MAX_DB} dB applies to 8x)"
+    )
     assert diff_db[8] <= _CONVERGENCE_8X_VS_16X_MAX_DB, (
         f"8x vs 16x normalized relative RMS {diff_db[8]:+.2f} dB exceeds "
         f"{_CONVERGENCE_8X_VS_16X_MAX_DB} dB"
@@ -553,9 +553,11 @@ def test_residual_folded_alias_energy(study_outputs: dict[int, np.ndarray]) -> N
         )
         alias_db[factor] = float(10.0 * np.log10(alias_power / source_power))
 
-    print(f"[measured] folded alias energy in [0, {band_top_hz:.0f}] Hz relative to "
-          f"in-band source energy: 4x {alias_db[4]:+.2f} dB, 8x {alias_db[8]:+.2f} dB, "
-          f"16x {alias_db[16]:+.2f} dB (threshold {_ALIAS_ENERGY_MAX_DB} dB at 8x)")
+    print(
+        f"[measured] folded alias energy in [0, {band_top_hz:.0f}] Hz relative to "
+        f"in-band source energy: 4x {alias_db[4]:+.2f} dB, 8x {alias_db[8]:+.2f} dB, "
+        f"16x {alias_db[16]:+.2f} dB (threshold {_ALIAS_ENERGY_MAX_DB} dB at 8x)"
+    )
     assert alias_db[8] <= _ALIAS_ENERGY_MAX_DB, (
         f"8x folded alias energy {alias_db[8]:+.2f} dB exceeds {_ALIAS_ENERGY_MAX_DB} dB"
     )

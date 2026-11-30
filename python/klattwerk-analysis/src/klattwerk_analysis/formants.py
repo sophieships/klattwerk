@@ -557,9 +557,7 @@ def _slot_estimates(
     bandwidth_discount = math.exp(
         -max(0.0, median_b - _BANDWIDTH_PENALTY_KNEE_HZ) / _BANDWIDTH_PENALTY_SCALE_HZ
     )
-    confidence = float(
-        np.clip(support * math.exp(-spread / 0.1) * bandwidth_discount, 0.0, 1.0)
-    )
+    confidence = float(np.clip(support * math.exp(-spread / 0.1) * bandwidth_discount, 0.0, 1.0))
     if spread > _MAX_SLOT_SPREAD or confidence < _MIN_SLOT_CONFIDENCE:
         weak = inconclusive(
             "hz",

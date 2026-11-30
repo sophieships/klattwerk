@@ -416,9 +416,7 @@ def _lfilter_fuses_multiply_add() -> bool:
         y2p, y1p = y1p, y_p
         y_fused[n] = y_f = _fma(a0, x_n, _fma(b, y1f, c * y2f))
         y2f, y1f = y1f, y_f
-    y_lf, _ = lfilter(
-        np.array([a0]), np.array([1.0, -b, -c]), x, zi=np.zeros(2, dtype=np.float64)
-    )
+    y_lf, _ = lfilter(np.array([a0]), np.array([1.0, -b, -c]), x, zi=np.zeros(2, dtype=np.float64))
     if np.array_equal(y_lf, y_plain):
         return False
     if np.array_equal(y_lf, y_fused):
@@ -715,8 +713,7 @@ def _cascade_shapes(
         for name, arr in (("formants_hz", freq), ("bandwidths_hz", band)):
             if arr.ndim == 2 and arr.shape != target:
                 raise TypeError(
-                    f"time-varying {name} must have shape {target} to match x; "
-                    f"got {arr.shape}"
+                    f"time-varying {name} must have shape {target} to match x; got {arr.shape}"
                 )
         freq = np.broadcast_to(freq, target)
         band = np.broadcast_to(band, target)
@@ -797,8 +794,7 @@ def cascade(
         bad_row = np.flatnonzero(~np.all(np.diff(freq, axis=-1) > 0.0, axis=-1).ravel())[0]
         raise ModelError(
             ModelErrorCode.FORMANT_ORDERING_VIOLATION,
-            "formants must be strictly ascending (F1 < F2 < F3 < F4 < F5) at every "
-            "resolved time",
+            "formants must be strictly ascending (F1 < F2 < F3 < F4 < F5) at every resolved time",
             {"row": int(bad_row)},
         )
 

@@ -206,8 +206,7 @@ def test_pure_sine_shimmer_floor() -> None:
     jitter = local_jitter_pct(track)
     assert shimmer.status == "ok"
     print(
-        f"pure-sine floors: shimmer {shimmer.value:.6f}% (limit 0.01%), "
-        f"jitter {jitter.value:.6f}%"
+        f"pure-sine floors: shimmer {shimmer.value:.6f}% (limit 0.01%), jitter {jitter.value:.6f}%"
     )
     assert shimmer.value < 0.01
     assert jitter.value < 0.001

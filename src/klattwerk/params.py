@@ -125,9 +125,7 @@ class ParamTrack:
             track.set(name, value)
         return track
 
-    def set(
-        self, name: str, value: float | Sequence[tuple[float, float]]
-    ) -> ParamTrack:
+    def set(self, name: str, value: float | Sequence[tuple[float, float]]) -> ParamTrack:
         """Set a parameter to a constant or a [(time, value), ...] contour."""
         if name not in PARAM_NAMES:
             raise KeyError(f"Unknown parameter {name!r}; expected one of {PARAM_NAMES}")
@@ -150,8 +148,7 @@ class ParamTrack:
         payload = {
             "duration": self.duration,
             "params": {
-                name: [[t, v] for t, v in curve.points]
-                for name, curve in self.curves.items()
+                name: [[t, v] for t, v in curve.points] for name, curve in self.curves.items()
             },
         }
         return json.dumps(payload, indent=2)

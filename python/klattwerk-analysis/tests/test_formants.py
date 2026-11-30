@@ -203,9 +203,7 @@ class TestSignalEvidence:
         fills both slots; the evidence gate must catch a slot that settles
         on a reference-hugging pole with no spectral peak under it.
         """
-        x = _resonator_cascade(
-            _white_noise(FS, 1.0, seed=606), FS, ((500.0, 60.0), (620.0, 70.0))
-        )
+        x = _resonator_cascade(_white_noise(FS, 1.0, seed=606), FS, ((500.0, 60.0), (620.0, 70.0)))
         result = estimate_formants(x, FS, n_formants=2, ceiling_hz=2500.0)
         for k, estimate in enumerate(result.frequencies):
             if estimate.status == "ok":

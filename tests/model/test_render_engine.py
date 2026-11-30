@@ -85,13 +85,9 @@ def _tract(
     formants = []
     for i, (f_hz, b_hz) in enumerate(zip(formants_hz, bandwidths_hz, strict=True)):
         frequency = (
-            f1_trajectory
-            if i == 0 and f1_trajectory is not None
-            else Trajectory.constant(f_hz)
+            f1_trajectory if i == 0 and f1_trajectory is not None else Trajectory.constant(f_hz)
         )
-        formants.append(
-            FormantSpec(frequency_hz=frequency, bandwidth_hz=Trajectory.constant(b_hz))
-        )
+        formants.append(FormantSpec(frequency_hz=frequency, bandwidth_hz=Trajectory.constant(b_hz)))
     return TractSpec(topology="cascade", oral_formants=tuple(formants))
 
 
@@ -150,6 +146,7 @@ def _swept_f1() -> Trajectory:
 
 # --- superposition and stems ---------------------------------------------------------------
 
+
 @pytest.mark.parametrize("time_varying", (False, True), ids=("static", "swept"))
 def test_superposition_identity(time_varying: bool) -> None:
     """``cascade(p + a) = cascade(p) + cascade(a)`` on the identical schedule (§2.3)."""
@@ -171,17 +168,12 @@ def test_stems_are_purely_diagnostic() -> None:
     assert without.stems is None
     assert with_stems.stems is not None
     assert without.waveform.tobytes() == with_stems.waveform.tobytes()
-    assert (
-        with_stems.stems.periodic_pretract.tobytes()
-        == with_stems.source.periodic.tobytes()
-    )
-    assert (
-        with_stems.stems.aspiration_pretract.tobytes()
-        == with_stems.source.aspiration.tobytes()
-    )
+    assert with_stems.stems.periodic_pretract.tobytes() == with_stems.source.periodic.tobytes()
+    assert with_stems.stems.aspiration_pretract.tobytes() == with_stems.source.aspiration.tobytes()
 
 
 # --- cadence identity, determinism, geometry -----------------------------------------------
+
 
 def test_static_tract_is_bit_identical_across_cadences() -> None:
     """Block and per-sample cadences agree bit-exactly on a constant tract (ADR-006).
@@ -230,6 +222,7 @@ def test_output_gain_is_an_exact_digital_gain() -> None:
 
 # --- headroom policy (§16.1) ---------------------------------------------------------------
 
+
 def test_headroom_error_is_a_structured_refusal() -> None:
     """Over full scale under ``error``: HEADROOM_EXCEEDED with count and peak (§16.1)."""
     with pytest.raises(ModelError) as excinfo:
@@ -255,6 +248,7 @@ def test_headroom_warn_and_allow_never_change_samples() -> None:
 
 
 # --- structured refusals -------------------------------------------------------------------
+
 
 def test_wrong_section_count_is_refused() -> None:
     """A tract without exactly five sections violates the frozen topology (§14)."""

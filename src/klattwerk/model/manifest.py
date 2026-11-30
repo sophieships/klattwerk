@@ -117,9 +117,7 @@ def detect_environment() -> dict[str, Any]:
     }
     root = _repo_root()
     if root is not None and (root / "uv.lock").exists():
-        env["dependency_lock_sha256"] = hashlib.sha256(
-            (root / "uv.lock").read_bytes()
-        ).hexdigest()
+        env["dependency_lock_sha256"] = hashlib.sha256((root / "uv.lock").read_bytes()).hexdigest()
     return env
 
 

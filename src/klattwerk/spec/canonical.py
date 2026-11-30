@@ -123,9 +123,7 @@ def resolved_document(doc: Mapping[str, Any]) -> dict[str, Any]:
         "schema_version": str(doc["schema_version"]),
         "model_version": str(doc["model_version"]),
         "render": {
-            "sample_rate_hz": int(
-                render.get("sample_rate_hz", _RENDER_DEFAULTS["sample_rate_hz"])
-            ),
+            "sample_rate_hz": int(render.get("sample_rate_hz", _RENDER_DEFAULTS["sample_rate_hz"])),
             "duration_s": float(render["duration_s"]),
             "source_oversample_factor": int(
                 render.get(
