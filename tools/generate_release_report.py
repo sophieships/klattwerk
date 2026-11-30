@@ -72,20 +72,7 @@ def _checks(
 ) -> tuple[Check, ...]:
     release = output_dir
     return (
-        Check(
-            "lint",
-            (
-                "uv",
-                "run",
-                "ruff",
-                "check",
-                "src",
-                "tests",
-                "python/klattwerk-analysis/src",
-                "python/klattwerk-analysis/tests",
-                "tools",
-            ),
-        ),
+        Check("static", ("make", "check")),
         Check("tests", ("uv", "run", "pytest", "-q", "-n", "auto")),
         Check(
             "determinism-repeat",
