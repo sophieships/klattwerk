@@ -155,6 +155,7 @@ affected gate after the fix. No release branch may carry an open P0.
   must not require editing a schema to proceed.
 - **Renderer and analyzer changes are not co-developed in one pull request.**
 - **Nothing is pushed to `origin` without an explicit request.**
+- **Contributions are accepted under this repository's MIT license.**
 
 ### 4.1 Golden files
 
