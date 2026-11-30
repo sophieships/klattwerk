@@ -17,6 +17,8 @@ normalized -- writers normalize (see :func:`klattwerk.util.write_wav`).
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 
 from klattwerk.filters import apply_cascade, radiation
@@ -94,4 +96,4 @@ def synthesize(
     bandwidths = np.stack([params[f"b{i}"] for i in range(1, 6)], axis=1)
     filtered = radiation(apply_cascade(mix, formants, bandwidths, config))
     gain = _hold_to_samples(np.asarray(db_to_lin(params["gain"])), config.hop, n_samples)
-    return filtered * gain
+    return cast("np.ndarray", filtered * gain)

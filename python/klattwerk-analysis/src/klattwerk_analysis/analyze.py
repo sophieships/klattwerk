@@ -55,6 +55,7 @@ import json
 import math
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -125,7 +126,7 @@ class AnalysisProfile:
     formant_ceiling_hz: float = 5500.0
     profile_name: str = "generic"
 
-    def to_document(self) -> dict:
+    def to_document(self) -> dict[str, Any]:
         """Return a JSON-ready plain dict of the profile fields."""
         return {
             "f0_min_hz": float(self.f0_min_hz),
@@ -176,7 +177,7 @@ class AnalysisResult:
     profile: AnalysisProfile
     sample_rate_hz: int
 
-    def to_document(self) -> dict:
+    def to_document(self) -> dict[str, Any]:
         """Return the ``analysis.json`` payload as a plain dict.
 
         Returns
@@ -297,7 +298,7 @@ def _scale_by_voicing(estimate: ScalarEstimate, voiced_fraction: float) -> Scala
     )
 
 
-def _formants_document(formants: FormantsResult) -> dict:
+def _formants_document(formants: FormantsResult) -> dict[str, Any]:
     """JSON-ready document for a :class:`FormantsResult`."""
     return {
         "frequencies_hz": [estimate.to_document() for estimate in formants.frequencies],

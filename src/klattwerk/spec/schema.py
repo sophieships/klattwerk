@@ -26,7 +26,7 @@ import json
 import math
 import re
 from collections.abc import Iterable, Iterator, Mapping
-from typing import Any
+from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
@@ -53,7 +53,7 @@ def _load_schema(filename: str) -> dict[str, Any]:
             " top-level schemas/ directory"
         )
     with path.open(encoding="utf-8") as handle:
-        return json.load(handle)
+        return cast("dict[str, Any]", json.load(handle))
 
 
 @functools.cache
@@ -76,7 +76,7 @@ def voice_schema() -> dict[str, Any]:
     dict
         Deep copy; mutating it cannot affect validation.
     """
-    return json.loads(json.dumps(_cached_schema("voice-v1.schema.json")))
+    return cast("dict[str, Any]", json.loads(json.dumps(_cached_schema("voice-v1.schema.json"))))
 
 
 def render_manifest_schema() -> dict[str, Any]:
@@ -87,7 +87,10 @@ def render_manifest_schema() -> dict[str, Any]:
     dict
         Deep copy; mutating it cannot affect validation.
     """
-    return json.loads(json.dumps(_cached_schema("render-manifest-v1.schema.json")))
+    return cast(
+        "dict[str, Any]",
+        json.loads(json.dumps(_cached_schema("render-manifest-v1.schema.json"))),
+    )
 
 
 def validation_report_schema() -> dict[str, Any]:
@@ -98,7 +101,10 @@ def validation_report_schema() -> dict[str, Any]:
     dict
         Deep copy; mutating it cannot affect validation.
     """
-    return json.loads(json.dumps(_cached_schema("validation-report-v1.schema.json")))
+    return cast(
+        "dict[str, Any]",
+        json.loads(json.dumps(_cached_schema("validation-report-v1.schema.json"))),
+    )
 
 
 # ---------------------------------------------------------------------------

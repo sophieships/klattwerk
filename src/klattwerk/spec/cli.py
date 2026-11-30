@@ -38,6 +38,7 @@ from klattwerk.spec.canonical import canonicalize as canonical_text
 from klattwerk.spec.canonical import spec_sha256
 from klattwerk.spec.errors import SpecError
 from klattwerk.spec.loader import load_voice_spec
+from klattwerk.spec.model import VoiceSpec
 
 app = typer.Typer(
     name="klattwerk-render",
@@ -70,7 +71,7 @@ def _fail_model(error: ModelError) -> None:
     _fail({"layer": "model", **error.to_dict()}, _EXIT_RENDER_REFUSED)
 
 
-def _load(spec_path: Path):
+def _load(spec_path: Path) -> VoiceSpec:
     """Load a specification or exit with the structured spec envelope."""
     try:
         return load_voice_spec(spec_path)

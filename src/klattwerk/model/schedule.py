@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 
@@ -302,7 +303,7 @@ class PhaseIntegral:
                     - q * self._sin_at_start[i][seg_index] / (omega * omega)
                 )
             phi = phi + self._k_f * acc
-        return phi
+        return cast("float | np.ndarray", phi)
 
     def _f_inst_lower_bound_hz(self, start_s: float, end_s: float) -> float:
         """Analytic lower bound on ``f_inst`` over ``[start_s, end_s]``.

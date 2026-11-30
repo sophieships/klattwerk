@@ -791,6 +791,7 @@ def estimate_formants(
             frequencies[slot] = weak
             bandwidths[slot] = weak
         else:
+            assert evidence is not None  # supported implies evidence
             frequencies[slot] = replace(
                 estimate, details={**estimate.details, "prominence_db": round(evidence[1], 2)}
             )

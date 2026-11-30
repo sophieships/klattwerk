@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 
@@ -125,7 +125,7 @@ class ScalarEstimate:
                     f"details[{key!r}] must be finite to stay JSON-serializable, got {entry!r}"
                 )
 
-    def to_document(self) -> dict:
+    def to_document(self) -> dict[str, Any]:
         """Return a JSON-ready plain dict of this estimate.
 
         Returns

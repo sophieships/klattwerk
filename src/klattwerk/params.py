@@ -20,6 +20,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -109,7 +110,7 @@ class Curve:
     def sample(self, times: np.ndarray) -> np.ndarray:
         ts = np.array([t for t, _ in self.points])
         vs = np.array([v for _, v in self.points])
-        return np.interp(times, ts, vs)
+        return cast("np.ndarray", np.interp(times, ts, vs))
 
 
 @dataclass
@@ -216,8 +217,14 @@ class VoiceProfile:
             a,
             name=name or f"{a.name}~{b.name}@{alpha:.2f}",
             f0=mix(a.f0, b.f0),
-            formants=tuple(mix(x, y) for x, y in zip(a.formants, b.formants, strict=False)),
-            bandwidths=tuple(mix(x, y) for x, y in zip(a.bandwidths, b.bandwidths, strict=False)),
+            formants=cast(
+                "tuple[float, float, float, float, float]",
+                tuple(mix(x, y) for x, y in zip(a.formants, b.formants, strict=False)),
+            ),
+            bandwidths=cast(
+                "tuple[float, float, float, float, float]",
+                tuple(mix(x, y) for x, y in zip(a.bandwidths, b.bandwidths, strict=False)),
+            ),
             oq=mix(a.oq, b.oq),
             tl=mix(a.tl, b.tl),
             ah=mix(a.ah, b.ah),

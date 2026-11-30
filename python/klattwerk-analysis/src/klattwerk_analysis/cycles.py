@@ -102,6 +102,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 
@@ -518,7 +519,7 @@ def _bl_values(samples: np.ndarray, positions: np.ndarray) -> np.ndarray:
     taper = np.where(in_support, 0.5 * (1.0 + np.cos(np.pi * distances / _INTERP_HALF_WIDTH)), 0.0)
     valid = (indices >= 0) & (indices < samples.size)
     kernel = np.sinc(distances) * taper * valid
-    return (samples[np.clip(indices, 0, samples.size - 1)] * kernel).sum(axis=1)
+    return cast("np.ndarray", (samples[np.clip(indices, 0, samples.size - 1)] * kernel).sum(axis=1))
 
 
 def _refine_extremum_bl(

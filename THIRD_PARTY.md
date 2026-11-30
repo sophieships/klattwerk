@@ -102,6 +102,10 @@ test, not by this paragraph.
 | `pytest` | 9.1.1 | MIT | Test runner |
 | `pytest-xdist` | 3.8.0 | MIT | Parallel execution (`-n auto`) |
 | `ruff` | 0.16.1 | MIT | Lint and import ordering |
+| `mypy` | 2.4.1 | MIT | Static type checking |
+| `scipy-stubs` | 1.18.1.1 (1.17.1.5 on Python 3.11) | BSD-3-Clause | SciPy type stubs for mypy |
+| `types-pyyaml` | 6.0.12.20261122 | Apache-2.0 | PyYAML type stubs for mypy |
+| `types-jsonschema` | 4.26.0.20261006 | Apache-2.0 | jsonschema type stubs for mypy |
 | `httpx` | 0.28.1 | BSD-3-Clause | Control-room tests |
 | `hatchling` | build-time | MIT | Build backend for both distributions |
 | `uv` | external tool | MIT OR Apache-2.0 | Environment and lock management; not a package dependency |
@@ -123,10 +127,14 @@ a defence.
 | `httpcore`, `certifi` | BSD-3-Clause / **MPL-2.0** | `httpx` (development graph only) |
 | `cffi`, `pycparser` | MIT-0 / BSD-3-Clause | `soundfile` |
 | `packaging`, `pluggy`, `iniconfig`, `execnet` | Apache-2.0 OR BSD-2-Clause / MIT | `pytest`, `pytest-xdist` |
+| `mypy-extensions`, `librt`, `ast-serialize` | MIT | `mypy` (development graph only) |
+| `pathspec` | **MPL-2.0** | `mypy` (development graph only) |
+| `optype`, `numpy-typing-compat` | BSD-3-Clause | `scipy-stubs` (development graph only) |
 | `typing-extensions` | PSF-2.0 | several |
 
-`certifi` is MPL-2.0 — file-level weak copyleft, unmodified, and development-graph only.
-No action required, recorded so the next audit does not have to rediscover it.
+`certifi` and `pathspec` are MPL-2.0 — file-level weak copyleft, unmodified, and
+development-graph only. No action required, recorded so the next audit does not have to
+rediscover it.
 
 ---
 

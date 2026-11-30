@@ -241,7 +241,7 @@ def _peak_with_parabolic_refinement(
     denom = y_left - 2.0 * y_mid + y_right
     interior = (k > lag_min) & (k < lag_max) & (denom < 0.0)
 
-    peak = y_mid.copy()
+    peak: np.ndarray = y_mid.copy()
     if np.any(interior):
         half_slope = 0.5 * (y_left[interior] - y_right[interior])
         offset = np.clip(half_slope / denom[interior], -0.5, 0.5)
