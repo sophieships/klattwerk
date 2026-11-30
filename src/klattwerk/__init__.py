@@ -36,7 +36,7 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | _ANALYSIS_NAMES)
 
 
-__all__ = [
+__all__ = [  # noqa: RUF022 - the order is the public surface test_api_surface asserts
     "PROFILES",
     "VOWELS",
     "Curve",

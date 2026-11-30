@@ -114,8 +114,8 @@ _FORBIDDEN_PARAMETER_FRAGMENTS = (
 
 def _probe_signal(sample_rate_hz: int = 44100, duration_s: float = 0.8) -> np.ndarray:
     """A constructed voiced probe: pulse train through scipy resonators."""
-    n = int(round(duration_s * sample_rate_hz))
-    period = int(round(sample_rate_hz / 120.0))
+    n = round(duration_s * sample_rate_hz)
+    period = round(sample_rate_hz / 120.0)
     excitation = np.zeros(n, dtype=np.float64)
     excitation[np.arange(0, n, period)] = 1.0
     x = excitation

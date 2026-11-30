@@ -15,7 +15,7 @@ test-serial:
 	uv run pytest -q
 
 lint:
-	uv run ruff check src tests
+	uv run ruff check src tests tools python/klattwerk-analysis/src python/klattwerk-analysis/tests
 
 package-smoke: lite-wheel
 	uv build --all-packages --out-dir dist

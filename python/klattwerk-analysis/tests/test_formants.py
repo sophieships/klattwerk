@@ -115,7 +115,7 @@ class TestBurgRecursion:
             assert rel <= 0.02, f"a[{i}] error {100 * rel:.3f}% exceeds 2%"
 
     def test_rejects_too_short_frame(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="cannot support order 8"):
             _burg_lpc(np.zeros(4), 8)
 
 
@@ -231,13 +231,13 @@ class TestHardSignalsAndArguments:
         assert result.status == "failed"
 
     def test_malformed_arguments_raise(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="x must be 1-D"):
             estimate_formants(np.zeros((10, 2)), FS)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="sample_rate_hz must be positive"):
             estimate_formants(np.zeros(FS), 0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"n_formants must be in \[1, 9\]"):
             estimate_formants(np.zeros(FS), FS, n_formants=0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"ceiling_hz must be in \(100, sample_rate_hz/2\]"):
             estimate_formants(np.zeros(FS), FS, ceiling_hz=40000.0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="f0_hz must be a positive finite number or None"):
             estimate_formants(np.zeros(FS), FS, f0_hz=-1.0)

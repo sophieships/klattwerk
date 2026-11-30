@@ -37,7 +37,7 @@ def _harmonic_complex(
     the only aperiodicity in any test signal is the noise added explicitly.
     """
     rng = np.random.default_rng(seed)
-    t = np.arange(int(round(duration_s * sample_rate_hz))) / sample_rate_hz
+    t = np.arange(round(duration_s * sample_rate_hz)) / sample_rate_hz
     x = np.zeros_like(t)
     for k in range(1, n_harmonics + 1):
         f_k = k * f0_hz
@@ -159,13 +159,13 @@ def test_short_and_empty_inputs_do_not_raise() -> None:
 
 def test_malformed_arguments_raise_value_error() -> None:
     x = np.zeros(1000)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="x must be 1-D"):
         hnr_track(np.zeros((10, 10)), 44100)  # not 1-D
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="sample_rate_hz must be positive"):
         hnr_track(x, 0)  # non-positive rate
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="need 0 < f0_min_hz < f0_max_hz"):
         hnr_track(x, 44100, f0_min_hz=500.0, f0_max_hz=50.0)  # inverted range
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="leaves fewer than 4 samples per period"):
         hnr_track(x, 44100, f0_max_hz=20000.0)  # period unresolvable
 
 
@@ -184,7 +184,7 @@ def test_formant_filtered_pulse_train_with_noise() -> None:
     duration_s = 1.7
     settle_s = 0.5  # >> resonator decay time 1/(pi*bandwidth) ~ 4 ms
 
-    t = np.arange(int(round(duration_s * sample_rate_hz))) / sample_rate_hz
+    t = np.arange(round(duration_s * sample_rate_hz)) / sample_rate_hz
     n_harmonics = int(0.4 * sample_rate_hz / f0_hz)
     pulses = np.zeros_like(t)
     for k in range(1, n_harmonics + 1):

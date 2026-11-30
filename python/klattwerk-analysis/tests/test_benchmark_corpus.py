@@ -145,7 +145,7 @@ def _synthesize_voice(
     """
     rng = np.random.default_rng(seed)
     fs = float(sample_rate_hz)
-    n = int(round(duration_s * fs))
+    n = round(duration_s * fs)
     half_width = _KERNEL_HALF_WIDTH
     mean_period_s = 1.0 / f0_hz
     last_start_s = (n - half_width - 2) / fs

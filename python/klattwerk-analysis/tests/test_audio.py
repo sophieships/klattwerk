@@ -88,7 +88,7 @@ class TestLoadWav:
     def test_loaded_samples_are_read_only(self, tmp_path: Path) -> None:
         path = write_wav(tmp_path / "ro.wav", np.zeros(10, dtype=np.float32))
         audio = load_wav(path)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="read-only"):
             audio.samples[0] = 1.0
 
 

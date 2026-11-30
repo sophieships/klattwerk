@@ -173,9 +173,9 @@ class TestApplyCascade:
         bandwidths = np.array([[80.0, 90.0, 120.0, 200.0, 250.0]])
         out = apply_cascade(np.array([]), formants, bandwidths, config)
         assert out.shape == (0,)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"formants .* and bandwidths .* must match"):
             apply_cascade(np.zeros(100), formants, bandwidths[:, :4], config)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="x must be one-dimensional"):
             apply_cascade(np.zeros((10, 2)), formants, bandwidths, config)
 
 

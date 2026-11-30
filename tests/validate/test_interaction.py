@@ -38,7 +38,7 @@ def test_isolated_and_combined_perturbations_remain_observable(tmp_path: Path) -
     _, baseline, baseline_f0 = _variant(tmp_path, "baseline", set())
     _, jitter, _ = _variant(tmp_path, "jitter", {"jitter"})
     _, shimmer, _ = _variant(tmp_path, "shimmer", {"shimmer"})
-    _, flutter, flutter_f0 = _variant(tmp_path, "flutter", {"flutter"})
+    _, _, flutter_f0 = _variant(tmp_path, "flutter", {"flutter"})
     combined_render, combined, combined_f0 = _variant(
         tmp_path,
         "combined",

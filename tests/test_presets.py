@@ -260,15 +260,15 @@ def test_unknown_vowel_raises():
 
 
 def test_invalid_arguments_raise():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="duration must be positive and finite"):
         vowel_track(PROFILES["masc"], "a", 0.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="glide_track needs at least one vowel"):
         glide_track(PROFILES["masc"], [], 0.5)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"steady_fraction must be in \[0, 1\)"):
         glide_track(PROFILES["masc"], ["a"], 0.5, steady_fraction=1.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="duration must be positive and finite"):
         morph_track(PROFILES["masc"], PROFILES["fem"], "a", -1.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="breakpoints must be at least 2"):
         morph_track(PROFILES["masc"], PROFILES["fem"], "a", 0.5, breakpoints=1)
 
 

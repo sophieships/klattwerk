@@ -122,7 +122,7 @@ def run_fuzz(
             if index < render_count:
                 render_voice(spec)
                 rendered += 1
-        except Exception as error:  # evidence records every unexpected failure
+        except Exception as error:  # noqa: BLE001 - fuzz evidence records every failure
             failures.append(f"valid[{index}] {type(error).__name__}: {error}")
     for index in range(invalid_count):
         base = (
@@ -134,7 +134,7 @@ def run_fuzz(
             load_voice_spec(json.dumps(_invalid_variant(base, index)))
         except SpecError:
             rejected += 1
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - a wrong exception type is a fuzz finding
             failures.append(f"invalid[{index}] wrong exception {type(error).__name__}: {error}")
         else:
             failures.append(f"invalid[{index}] was accepted")

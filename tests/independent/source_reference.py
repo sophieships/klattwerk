@@ -78,6 +78,8 @@ All functions evaluate in IEEE-754 binary64 and are vectorized where meaningful.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
@@ -353,7 +355,7 @@ def numerical_phase_cycles(
         )
 
     total = 0.0
-    for a, b in zip(boundaries[:-1], boundaries[1:], strict=True):
+    for a, b in itertools.pairwise(boundaries):
         total += segment_integral(a, b)
     return total
 

@@ -15,6 +15,7 @@ Conventions (Klatt 1980 heritage):
 
 from __future__ import annotations
 
+import itertools
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -98,7 +99,7 @@ class Curve:
         if not self.points:
             raise ValueError("Curve needs at least one point")
         times = [t for t, _ in self.points]
-        if any(b < a for a, b in zip(times, times[1:], strict=False)):
+        if any(b < a for a, b in itertools.pairwise(times)):
             raise ValueError("Curve points must be sorted by time")
 
     @classmethod

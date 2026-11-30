@@ -23,8 +23,8 @@ _TRUE_FORMANTS_HZ = ((600.0, 80.0), (1200.0, 100.0), (2600.0, 140.0))
 
 def _voiced_signal(duration_s: float = 1.0, noise_rms: float = 5e-4, seed: int = 7) -> np.ndarray:
     """Pulse train through a resonator cascade with light additive noise."""
-    n = int(round(duration_s * _FS))
-    period = int(round(_FS / _TRUE_F0_HZ))
+    n = round(duration_s * _FS)
+    period = round(_FS / _TRUE_F0_HZ)
     excitation = np.zeros(n, dtype=np.float64)
     excitation[np.arange(0, n, period)] = 1.0
 
@@ -44,7 +44,7 @@ def _voiced_signal(duration_s: float = 1.0, noise_rms: float = 5e-4, seed: int =
 
 def _noise_signal(duration_s: float = 1.0, seed: int = 11) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    return 0.1 * rng.standard_normal(int(round(duration_s * _FS)))
+    return 0.1 * rng.standard_normal(round(duration_s * _FS))
 
 
 @pytest.fixture(scope="module")

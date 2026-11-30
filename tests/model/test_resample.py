@@ -530,8 +530,8 @@ def test_residual_folded_alias_energy(study_outputs: dict[int, np.ndarray]) -> N
     lo, hi = _ALIAS_WINDOW
     times_s = np.arange(lo, hi, dtype=np.float64) / _FS
     band_top_hz = DECIMATOR_PASSBAND_EDGE * _FS
-    n_primary_in_band = int(math.floor(band_top_hz / _STUDY_F0_HZ))
-    n_primary_total = int(math.floor((_FS / 2) / _STUDY_F0_HZ))
+    n_primary_in_band = math.floor(band_top_hz / _STUDY_F0_HZ)
+    n_primary_total = math.floor((_FS / 2) / _STUDY_F0_HZ)
     primary_hz = _STUDY_F0_HZ * np.arange(1, n_primary_total + 1, dtype=np.float64)
 
     alias_db: dict[int, float] = {}

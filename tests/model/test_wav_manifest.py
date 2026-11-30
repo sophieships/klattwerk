@@ -200,7 +200,7 @@ def perturbed_manifest_bundle(tmp_path_factory):
 
 def test_manifest_validates_and_binds_the_artifacts(perturbed_manifest_bundle) -> None:
     """The document satisfies the frozen schema and its hashes verify (§16.3)."""
-    spec, result, path, wav_bytes, manifest = perturbed_manifest_bundle
+    spec, result, path, _, manifest = perturbed_manifest_bundle
     validate_render_manifest(manifest)
     assert manifest["hashes"]["wav_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert manifest["hashes"]["input_spec_sha256"] == spec_sha256(spec)

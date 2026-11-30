@@ -152,8 +152,8 @@ def hnr_track(
             f"at {sample_rate_hz} Hz; the autocorrelation peak is unresolvable"
         )
 
-    frame_len = int(round(_PERIODS_PER_FRAME * sample_rate_hz / f0_min_hz))
-    hop = max(1, int(round(_HOP_S * sample_rate_hz)))
+    frame_len = round(_PERIODS_PER_FRAME * sample_rate_hz / f0_min_hz)
+    hop = max(1, round(_HOP_S * sample_rate_hz))
     # Integer lag search range covering periods of [f0_max, f0_min]. One
     # extra lag on each side feeds the parabolic interpolation neighbors.
     lag_min = int(np.floor(sample_rate_hz / f0_max_hz))

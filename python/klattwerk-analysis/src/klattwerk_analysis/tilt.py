@@ -170,7 +170,7 @@ def _autocorrelation_peak(segment: np.ndarray, sample_rate_hz: float) -> float:
     if acf[0] <= 0.0:
         return 0.0
     lag_min = max(2, int(sample_rate_hz / 500.0))
-    lag_max = min(z.size - 1, int(math.ceil(sample_rate_hz / 50.0)))
+    lag_max = min(z.size - 1, math.ceil(sample_rate_hz / 50.0))
     if lag_max <= lag_min:
         return 0.0
     return float(np.max(acf[lag_min : lag_max + 1]) / acf[0])

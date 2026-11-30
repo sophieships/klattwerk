@@ -196,7 +196,7 @@ def _cmndf(diff: np.ndarray) -> np.ndarray:
     numpy.ndarray
         CMNDF with the same shape as ``diff``.
     """
-    n_frames, n_lags = diff.shape
+    _, n_lags = diff.shape
     out = np.ones_like(diff)
     running = np.cumsum(diff[:, 1:], axis=1)
     taus = np.arange(1, n_lags, dtype=np.float64)

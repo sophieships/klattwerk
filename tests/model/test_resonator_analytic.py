@@ -383,7 +383,7 @@ def test_impulse_response_matches_closed_form(fixture_id: str, fs: int) -> None:
     sample_rate = float(fs)
     frequency, bandwidth = ISOLATED_SECTIONS[fixture_id]
     # Cover ~6 decay time constants (fs / (pi B) samples each), at least 512 samples.
-    n_samples = max(512, int(round(6.0 * sample_rate / (math.pi * bandwidth))))
+    n_samples = max(512, round(6.0 * sample_rate / (math.pi * bandwidth)))
     section = resonator_coeffs(frequency, bandwidth, sample_rate)
     got, _ = resonate_static(impulse_probe(n_samples), section)
     want = ref.impulse_response(frequency, bandwidth, sample_rate, n_samples)

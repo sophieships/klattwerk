@@ -25,7 +25,7 @@ def _blit(f0: float, fs: int, duration_s: float, max_harmonics: int = 30) -> np.
     A sum of cosines at every multiple of ``f0`` is the textbook band-limited
     pulse train; its period is exactly ``fs / f0`` samples with no rounding.
     """
-    n = int(round(duration_s * fs))
+    n = round(duration_s * fs)
     t = np.arange(n) / fs
     n_harm = min(max_harmonics, int(0.45 * fs / f0))
     x = np.zeros(n)
@@ -36,7 +36,7 @@ def _blit(f0: float, fs: int, duration_s: float, max_harmonics: int = 30) -> np.
 
 def _harmonic_complex(f0: float, fs: int, duration_s: float, n_harm: int = 6) -> np.ndarray:
     """Sinusoid complex with 1/h rolloff and fixed non-trivial phases."""
-    n = int(round(duration_s * fs))
+    n = round(duration_s * fs)
     t = np.arange(n) / fs
     x = np.zeros(n)
     for h in range(1, n_harm + 1):
@@ -50,7 +50,7 @@ def _filtered_impulse_train(period: int, fs: int, duration_s: float) -> np.ndarr
     The integer period keeps the ground truth exact; the Butterworth lowpass
     band-limits the pulses the way any resonant shaping would.
     """
-    n = int(round(duration_s * fs))
+    n = round(duration_s * fs)
     x = np.zeros(n)
     x[::period] = 1.0
     b, a = sps.butter(4, 3000.0 / (fs / 2.0))
@@ -119,7 +119,7 @@ def test_linear_glide_is_followed() -> None:
     duration = 2.0
     f_start, f_end = 120.0, 220.0
     slope = (f_end - f_start) / duration  # Hz per second
-    n = int(round(duration * fs))
+    n = round(duration * fs)
     t = np.arange(n) / fs
     # Instantaneous frequency f(t) = f_start + slope * t; phase is its integral.
     phase = 2.0 * np.pi * (f_start * t + 0.5 * slope * t**2)
@@ -326,16 +326,25 @@ def test_too_short_input_returns_empty_track_not_error() -> None:
 
 
 @pytest.mark.parametrize(
-    "call",
+    ("call", "match"),
     [
-        lambda: track_f0(np.array([]), 44100),
-        lambda: track_f0(np.zeros((2, 100)), 44100),
-        lambda: track_f0(np.zeros(1000), 0),
-        lambda: track_f0(np.zeros(1000), 44100, f0_min_hz=0.0),
-        lambda: track_f0(np.zeros(1000), 44100, f0_min_hz=200.0, f0_max_hz=100.0),
-        lambda: track_f0(np.zeros(1000), 44100, f0_max_hz=44100.0),
+        (lambda: track_f0(np.array([]), 44100), "x must not be empty"),
+        (lambda: track_f0(np.zeros((2, 100)), 44100), "x must be 1-D"),
+        (lambda: track_f0(np.zeros(1000), 0), "sample_rate_hz must be positive"),
+        (
+            lambda: track_f0(np.zeros(1000), 44100, f0_min_hz=0.0),
+            "f0_min_hz must be finite and positive",
+        ),
+        (
+            lambda: track_f0(np.zeros(1000), 44100, f0_min_hz=200.0, f0_max_hz=100.0),
+            "f0_max_hz must be finite and exceed f0_min_hz",
+        ),
+        (
+            lambda: track_f0(np.zeros(1000), 44100, f0_max_hz=44100.0),
+            "f0_max_hz must be below Nyquist",
+        ),
     ],
 )
-def test_malformed_input_raises_value_error(call) -> None:
-    with pytest.raises(ValueError):
+def test_malformed_input_raises_value_error(call, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
         call()

@@ -466,7 +466,7 @@ def _evidence_spectrum(
     freqs, psd = sps.welch(segment, fs=sample_rate_hz, nperseg=min(2048, segment.size))
     if freqs.size >= 3:
         bin_hz = float(freqs[1] - freqs[0])
-        half_bins = max(1, int(round(_EVIDENCE_SMOOTH_HZ / bin_hz)))
+        half_bins = max(1, round(_EVIDENCE_SMOOTH_HZ / bin_hz))
         kernel = np.ones(2 * half_bins + 1) / (2 * half_bins + 1)
         psd = np.convolve(psd, kernel, mode="same")
     return freqs, 10.0 * np.log10(np.maximum(psd, 1e-300))
@@ -711,8 +711,8 @@ def estimate_formants(
     )
 
     frame_s = _FRAME_S if f0_hz is None else max(_FRAME_S, 3.0 / f0_hz)
-    frame_len = int(round(fs2 * frame_s))
-    hop = max(1, int(round(fs2 * _HOP_S)))
+    frame_len = round(fs2 * frame_s)
+    hop = max(1, round(fs2 * _HOP_S))
     if emphasized.size < frame_len or frame_len <= 3 * order:
         return _uniform_result(
             n_formants, "inconclusive", "signal too short for framing", base_details

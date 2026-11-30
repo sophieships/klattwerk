@@ -38,7 +38,7 @@ def _pulse_train(
     with full sub-sample precision, so the generated period sequence is the
     exact ground truth, not a version rounded to the sample grid.
     """
-    x = np.zeros(int(round(dur_s * fs)))
+    x = np.zeros(round(dur_s * fs))
     pulse_freq_hz = 1.0 / pulse_dur_s
     for onset, amp in zip(onsets_s, amplitudes, strict=True):
         n0 = int(np.ceil(onset * fs))
@@ -97,7 +97,7 @@ def _steady_voiced(f0_hz: float = 137.7) -> np.ndarray:
     samples (band-limited impulses at exact positions through two scipy
     resonators); steady state only."""
     dur_s, half = 1.5, 40
-    n = int(round(dur_s * FS))
+    n = round(dur_s * FS)
     x = np.zeros(n)
     t = 0.02
     while t < dur_s - (half + 2) / FS:
@@ -139,7 +139,7 @@ def _broadband_train(cutoff_frac: float, f0_hz: float = 137.7, dur_s: float = 1.
     are exactly zero by construction.
     """
     half = 40
-    n = int(round(dur_s * FS))
+    n = round(dur_s * FS)
     x = np.zeros(n)
     t = 0.02
     while t < dur_s - (half + 2) / FS:
@@ -337,7 +337,7 @@ def test_minimal_ok_track_yields_values() -> None:
 
 
 def test_wrong_argument_type_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="cycles must be a CycleTrack"):
         local_jitter_pct(3.0)  # type: ignore[arg-type]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="cycles must be a CycleTrack"):
         local_shimmer_pct(None)  # type: ignore[arg-type]
