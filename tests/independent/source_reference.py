@@ -78,6 +78,8 @@ All functions evaluate in IEEE-754 binary64 and are vectorized where meaningful.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
@@ -353,7 +355,7 @@ def numerical_phase_cycles(
         )
 
     total = 0.0
-    for a, b in zip(boundaries[:-1], boundaries[1:], strict=True):
+    for a, b in itertools.pairwise(boundaries):
         total += segment_integral(a, b)
     return total
 
@@ -439,9 +441,7 @@ def first_difference_magnitude(freq_hz: float, sample_rate_hz: float) -> float:
     return float(np.abs(1.0 - np.exp(-1j * omega)))
 
 
-def first_difference(
-    x: ArrayLike, gain: float, previous_input: float = 0.0
-) -> NDArray[np.float64]:
+def first_difference(x: ArrayLike, gain: float, previous_input: float = 0.0) -> NDArray[np.float64]:
     """The §8.1 radiation difference equation ``y[n] = g (x[n] - x[n-1])``, directly.
 
     Parameters
@@ -525,9 +525,7 @@ def one_pole_attenuation_db(pole: float, freq_hz: float, sample_rate_hz: float) 
     return -20.0 * float(np.log10(np.abs(response)))
 
 
-def solve_tilt_pole_bisection(
-    tilt_db: float, freq_hz: float, sample_rate_hz: float
-) -> float:
+def solve_tilt_pole_bisection(tilt_db: float, freq_hz: float, sample_rate_hz: float) -> float:
     """Recover the tilt pole by monotone bisection on the realized attenuation.
 
     The attenuation of the unity-DC one-pole low-pass at a fixed frequency is strictly

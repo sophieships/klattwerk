@@ -29,7 +29,7 @@ and lives beside it. Nothing the prototype exposes today changes behaviour.
 - One branch per PR, named `pr/NN-slug`, cut from `main`.
 - Implementation agents never run git. The coordinator stages, splits into the commits
   listed below, reviews, and merges with `--no-ff` so each PR is one reviewable unit.
-- A branch merges only when: full `uv run pytest -q -n auto` is green, `uv run ruff check`
+- A branch merges only when: full `uv run pytest -q -n auto` is green, `make check`
   is clean, and every "merge gate" item for that PR is demonstrated by a test or an artifact.
 - Nothing is pushed to `origin` without an explicit request.
 

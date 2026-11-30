@@ -28,7 +28,7 @@ def _bandlimited_impulse_train(
     generally non-integer period in samples — the case that requires
     sub-sample boundary refinement.
     """
-    n = int(round(dur_s * fs))
+    n = round(dur_s * fs)
     x = np.zeros(n)
     period_s = 1.0 / f0_hz
     t = start_s
@@ -128,23 +128,38 @@ def test_nonfinite_signal_is_inconclusive_not_raising() -> None:
 
 
 @pytest.mark.parametrize(
-    "kwargs",
+    ("kwargs", "match"),
     [
-        {"x": np.zeros((10, 10)), "sample_rate_hz": FS, "f0_hz": 150.0},
-        {"x": np.zeros(1000), "sample_rate_hz": 0, "f0_hz": 150.0},
-        {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": 0.0},
-        {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": float("nan")},
-        {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": 150.0, "max_jump_pct": 0.0},
-        {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": 150.0, "max_jump_pct": 120.0},
+        ({"x": np.zeros((10, 10)), "sample_rate_hz": FS, "f0_hz": 150.0}, "x must be 1-D"),
+        (
+            {"x": np.zeros(1000), "sample_rate_hz": 0, "f0_hz": 150.0},
+            "sample_rate_hz must be positive",
+        ),
+        (
+            {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": 0.0},
+            "f0_hz must be finite and positive",
+        ),
+        (
+            {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": float("nan")},
+            "f0_hz must be finite and positive",
+        ),
+        (
+            {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": 150.0, "max_jump_pct": 0.0},
+            r"max_jump_pct must lie in \(0, 100\)",
+        ),
+        (
+            {"x": np.zeros(1000), "sample_rate_hz": FS, "f0_hz": 150.0, "max_jump_pct": 120.0},
+            r"max_jump_pct must lie in \(0, 100\)",
+        ),
     ],
 )
-def test_malformed_arguments_raise(kwargs: dict) -> None:
-    with pytest.raises(ValueError):
+def test_malformed_arguments_raise(kwargs: dict, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
         find_cycles(**kwargs)
 
 
 def test_cycletrack_rejects_inconsistent_arrays() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="periods_s must have 2 entries"):
         CycleTrack(
             boundary_times_s=np.array([0.0, 0.01, 0.02]),
             periods_s=np.array([0.01]),  # should be 2 entries
@@ -153,7 +168,7 @@ def test_cycletrack_rejects_inconsistent_arrays() -> None:
             status="ok",
             details={},
         )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="boundary_times_s must be strictly ascending"):
         CycleTrack(
             boundary_times_s=np.array([0.0, 0.02, 0.01]),  # not ascending
             periods_s=np.array([0.02, -0.01]),

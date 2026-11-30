@@ -15,10 +15,12 @@ Conventions (Klatt 1980 heritage):
 
 from __future__ import annotations
 
+import itertools
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -98,7 +100,7 @@ class Curve:
         if not self.points:
             raise ValueError("Curve needs at least one point")
         times = [t for t, _ in self.points]
-        if any(b < a for a, b in zip(times, times[1:], strict=False)):
+        if any(b < a for a, b in itertools.pairwise(times)):
             raise ValueError("Curve points must be sorted by time")
 
     @classmethod
@@ -108,7 +110,7 @@ class Curve:
     def sample(self, times: np.ndarray) -> np.ndarray:
         ts = np.array([t for t, _ in self.points])
         vs = np.array([v for _, v in self.points])
-        return np.interp(times, ts, vs)
+        return cast("np.ndarray", np.interp(times, ts, vs))
 
 
 @dataclass
@@ -125,9 +127,7 @@ class ParamTrack:
             track.set(name, value)
         return track
 
-    def set(
-        self, name: str, value: float | Sequence[tuple[float, float]]
-    ) -> ParamTrack:
+    def set(self, name: str, value: float | Sequence[tuple[float, float]]) -> ParamTrack:
         """Set a parameter to a constant or a [(time, value), ...] contour."""
         if name not in PARAM_NAMES:
             raise KeyError(f"Unknown parameter {name!r}; expected one of {PARAM_NAMES}")
@@ -150,8 +150,7 @@ class ParamTrack:
         payload = {
             "duration": self.duration,
             "params": {
-                name: [[t, v] for t, v in curve.points]
-                for name, curve in self.curves.items()
+                name: [[t, v] for t, v in curve.points] for name, curve in self.curves.items()
             },
         }
         return json.dumps(payload, indent=2)
@@ -218,8 +217,14 @@ class VoiceProfile:
             a,
             name=name or f"{a.name}~{b.name}@{alpha:.2f}",
             f0=mix(a.f0, b.f0),
-            formants=tuple(mix(x, y) for x, y in zip(a.formants, b.formants, strict=False)),
-            bandwidths=tuple(mix(x, y) for x, y in zip(a.bandwidths, b.bandwidths, strict=False)),
+            formants=cast(
+                "tuple[float, float, float, float, float]",
+                tuple(mix(x, y) for x, y in zip(a.formants, b.formants, strict=False)),
+            ),
+            bandwidths=cast(
+                "tuple[float, float, float, float, float]",
+                tuple(mix(x, y) for x, y in zip(a.bandwidths, b.bandwidths, strict=False)),
+            ),
             oq=mix(a.oq, b.oq),
             tl=mix(a.tl, b.tl),
             ah=mix(a.ah, b.ah),

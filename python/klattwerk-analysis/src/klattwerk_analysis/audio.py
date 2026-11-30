@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import soundfile as sf
@@ -117,7 +118,7 @@ class IntegrityReport:
     status: Status
     issues: tuple[str, ...]
 
-    def to_document(self) -> dict:
+    def to_document(self) -> dict[str, Any]:
         """Return a JSON-ready plain dict of this report.
 
         Returns
@@ -226,8 +227,7 @@ def integrity_report(samples: np.ndarray, sample_rate_hz: int) -> IntegrityRepor
         issues.append("empty signal: zero samples")
     if nonfinite_sample_count:
         issues.append(
-            f"{nonfinite_sample_count} non-finite sample(s): "
-            "always a defect in the producing chain"
+            f"{nonfinite_sample_count} non-finite sample(s): always a defect in the producing chain"
         )
     if clipped_sample_count:
         issues.append(

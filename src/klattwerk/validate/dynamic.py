@@ -63,8 +63,8 @@ def blind_tracks_from_wav(
         f0_min_hz=settings.f0_min_hz,
         f0_max_hz=settings.f0_max_hz,
     )
-    window = max(1, int(round(formant_window_s * audio.sample_rate_hz)))
-    hop = max(1, int(round(formant_hop_s * audio.sample_rate_hz)))
+    window = max(1, round(formant_window_s * audio.sample_rate_hz))
+    hop = max(1, round(formant_hop_s * audio.sample_rate_hz))
     starts = range(0, max(0, audio.samples.size - window + 1), hop)
     formant_times: list[float] = []
     rows: list[list[float]] = []
@@ -174,10 +174,10 @@ def click_ratio_at_knots(
     reference = float(np.percentile(differences, 99.5))
     if reference == 0.0:
         return 0.0
-    radius = max(1, int(round(radius_s * sample_rate_hz)))
+    radius = max(1, round(radius_s * sample_rate_hz))
     local_peak = 0.0
     for time_s in knot_times_s:
-        center = int(round(time_s * sample_rate_hz))
+        center = round(time_s * sample_rate_hz)
         lo = max(0, center - radius)
         hi = min(differences.size, center + radius)
         if hi > lo:

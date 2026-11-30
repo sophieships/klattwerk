@@ -35,6 +35,10 @@ dev = [
     "pytest-xdist>=3.6",
     "ruff>=0.5",
     "httpx>=0.27",
+    "mypy>=2.1.0",
+    "types-pyyaml>=6.0.12.20261122",
+    "types-jsonschema>=4.26.0.20261006",
+    "scipy-stubs>=1.17.1.5",
 ]
 
 [tool.uv.workspace]
@@ -63,7 +67,44 @@ line-length = 100
 src = ["src", "tests", "python/klattwerk-analysis/src", "python/klattwerk-analysis/tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "BLE", "PT011", "PT012"]
+# Typographic and mathematical characters the docs, comments and messages use on purpose:
+# en dash for ranges, minus sign, multiplication sign, sigma, and the IPA vowel symbols
+# in the preset labels.
+allowed-confusables = ["–", "−", "×", "σ", "ɑ", "ɪ"]
+
+[tool.mypy]
+# No python_version: mypy checks against the interpreter of the environment it runs in,
+# whose NumPy stubs match it (the NumPy locked for Python 3.12+ ships stubs that need 3.12).
+files = ["src/klattwerk", "python/klattwerk-analysis/src/klattwerk_analysis"]
+mypy_path = ["src", "python/klattwerk-analysis/src"]
+explicit_package_bases = true
+show_error_codes = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+# soundfile ships neither inline types nor a stub package.
+module = ["soundfile", "soundfile.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# List the per-module flags from mypy's strict mode to scope them to the two packages.
+# warn_redundant_casts is global-only and enabled above.
+module = ["klattwerk.*", "klattwerk_analysis.*"]
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_unused_ignores = true
+warn_return_any = true
+implicit_reexport = false
+strict_equality = true
+extra_checks = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "python/klattwerk-analysis/tests"]

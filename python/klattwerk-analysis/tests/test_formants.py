@@ -115,7 +115,7 @@ class TestBurgRecursion:
             assert rel <= 0.02, f"a[{i}] error {100 * rel:.3f}% exceeds 2%"
 
     def test_rejects_too_short_frame(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="cannot support order 8"):
             _burg_lpc(np.zeros(4), 8)
 
 
@@ -203,9 +203,7 @@ class TestSignalEvidence:
         fills both slots; the evidence gate must catch a slot that settles
         on a reference-hugging pole with no spectral peak under it.
         """
-        x = _resonator_cascade(
-            _white_noise(FS, 1.0, seed=606), FS, ((500.0, 60.0), (620.0, 70.0))
-        )
+        x = _resonator_cascade(_white_noise(FS, 1.0, seed=606), FS, ((500.0, 60.0), (620.0, 70.0)))
         result = estimate_formants(x, FS, n_formants=2, ceiling_hz=2500.0)
         for k, estimate in enumerate(result.frequencies):
             if estimate.status == "ok":
@@ -233,13 +231,13 @@ class TestHardSignalsAndArguments:
         assert result.status == "failed"
 
     def test_malformed_arguments_raise(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="x must be 1-D"):
             estimate_formants(np.zeros((10, 2)), FS)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="sample_rate_hz must be positive"):
             estimate_formants(np.zeros(FS), 0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"n_formants must be in \[1, 9\]"):
             estimate_formants(np.zeros(FS), FS, n_formants=0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"ceiling_hz must be in \(100, sample_rate_hz/2\]"):
             estimate_formants(np.zeros(FS), FS, ceiling_hz=40000.0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="f0_hz must be a positive finite number or None"):
             estimate_formants(np.zeros(FS), FS, f0_hz=-1.0)

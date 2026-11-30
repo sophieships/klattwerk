@@ -115,9 +115,7 @@ class RenderResult:
     oversample_factor: int
 
 
-def _tract_schedules(
-    tract: TractSpec, times_s: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+def _tract_schedules(tract: TractSpec, times_s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Resolve the cascade parameter schedules for the §3.3 cadence.
 
     Fully constant tracts resolve to static ``(5,)`` patterns so the cascade takes its
@@ -142,9 +140,7 @@ def _tract_schedules(
     trajectories: list[tuple[Trajectory, Trajectory]] = [
         (formant.frequency_hz, formant.bandwidth_hz) for formant in tract.oral_formants
     ]
-    static = all(
-        len(freq.times_s) == 1 and len(band.times_s) == 1 for freq, band in trajectories
-    )
+    static = all(len(freq.times_s) == 1 and len(band.times_s) == 1 for freq, band in trajectories)
     if static:
         formants = np.asarray([freq.values[0] for freq, _ in trajectories], dtype=np.float64)
         bandwidths = np.asarray([band.values[0] for _, band in trajectories], dtype=np.float64)

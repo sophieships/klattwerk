@@ -6,7 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from importlib.resources import files
-from typing import Any
+from typing import Any, cast
 
 from klattwerk_analysis import AnalysisProfile
 
@@ -64,7 +64,7 @@ class ValidationProfile:
 
 def _profile_catalog() -> dict[str, Any]:
     path = files("klattwerk.validate").joinpath("profiles-v1.json")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
 
 
 def load_profile(profile_id: str) -> ValidationProfile:

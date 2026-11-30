@@ -16,11 +16,11 @@ from pathlib import Path
 
 def assert_licence_files(dist_dir: Path) -> None:
     """Require every wheel and source archive to carry the MIT licence text."""
-    artifacts = sorted(
-        (*dist_dir.resolve().glob("*.whl"), *dist_dir.resolve().glob("*.tar.gz"))
-    )
+    artifacts = sorted((*dist_dir.resolve().glob("*.whl"), *dist_dir.resolve().glob("*.tar.gz")))
     if len(artifacts) != 4:
-        raise RuntimeError(f"expected four workspace artifacts in {dist_dir}, found {len(artifacts)}")
+        raise RuntimeError(
+            f"expected four workspace artifacts in {dist_dir}, found {len(artifacts)}"
+        )
     for artifact in artifacts:
         if artifact.suffix == ".whl":
             with zipfile.ZipFile(artifact) as archive:
@@ -29,7 +29,9 @@ def assert_licence_files(dist_dir: Path) -> None:
                 contents = [archive.read(name).decode("utf-8") for name in licence_names]
         else:
             with tarfile.open(artifact, "r:gz") as archive:
-                members = [member for member in archive.getmembers() if member.name.endswith("/LICENSE")]
+                members = [
+                    member for member in archive.getmembers() if member.name.endswith("/LICENSE")
+                ]
                 contents = []
                 for member in members:
                     extracted = archive.extractfile(member)
@@ -74,7 +76,11 @@ print(json.dumps(hashes))
     source, installed = (
         subprocess.run(
             [str(python), "-I", "-c", script, str(root)],
-            input=document, text=True, capture_output=True, cwd=environment.parent, check=True,
+            input=document,
+            text=True,
+            capture_output=True,
+            cwd=environment.parent,
+            check=True,
         ).stdout
         for root in (repo / "src", environment)
     )
@@ -128,20 +134,32 @@ print(klattwerk.__version__, hashlib.sha256(wav).hexdigest())
             ["uv", "pip", "install", "--python", str(python), str(wheels[0])], check=True
         )
         installed = subprocess.run(
-            [str(python), "-I", "-c", "import importlib.metadata as m; "
-             "print(sorted(d.metadata['Name'] for d in m.distributions()))"],
-            capture_output=True, text=True, check=True,
+            [
+                str(python),
+                "-I",
+                "-c",
+                "import importlib.metadata as m; "
+                "print(sorted(d.metadata['Name'] for d in m.distributions()))",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
         if installed != "['klattwerk-lite', 'numpy']":
             raise RuntimeError(f"klattwerk-lite pulled in other distributions: {installed}")
         site = subprocess.run(
             [str(python), "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
-            capture_output=True, text=True, check=True,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
         source, lite = (
             subprocess.run(
                 [str(python), "-I", "-c", script, str(root)],
-                capture_output=True, text=True, cwd=temp, check=True,
+                capture_output=True,
+                text=True,
+                cwd=temp,
+                check=True,
             ).stdout
             for root in (repo / "src", Path(site))
         )
@@ -156,15 +174,15 @@ def run_smoke(dist_dir: Path) -> None:
     if len(wheels) != 2:
         raise RuntimeError(f"expected two workspace wheels in {dist_dir}, found {len(wheels)}")
     core_wheel = next(wheel for wheel in wheels if wheel.name.startswith("klattwerk-0"))
-    analysis_wheel = next(
-        wheel for wheel in wheels if wheel.name.startswith("klattwerk_analysis-")
-    )
+    analysis_wheel = next(wheel for wheel in wheels if wheel.name.startswith("klattwerk_analysis-"))
     with tempfile.TemporaryDirectory(prefix="klattwerk-package-smoke-") as temp:
         environment = Path(temp) / "venv"
         subprocess.run(["uv", "venv", str(environment)], check=True)
         bin_dir = environment / ("Scripts" if os.name == "nt" else "bin")
         python = bin_dir / ("python.exe" if os.name == "nt" else "python")
-        subprocess.run(["uv", "pip", "install", "--python", str(python), str(core_wheel)], check=True)
+        subprocess.run(
+            ["uv", "pip", "install", "--python", str(python), str(core_wheel)], check=True
+        )
         assert_render_parity(python, environment)
         suffix = ".exe" if os.name == "nt" else ""
         subprocess.run(

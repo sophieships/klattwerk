@@ -32,7 +32,7 @@ def build_report(
 ) -> dict[str, Any]:
     """Build and validate one immutable validation report document."""
     env = manifest["environment"]
-    report = {
+    report: dict[str, Any] = {
         "report_version": "klattwerk.validation-report/v1",
         "profile_id": profile.profile_id,
         "hashes": {
@@ -100,7 +100,7 @@ def markdown_report(report: dict[str, Any], title: str) -> str:
     ]
     for item in report["results"]:
 
-        def shown(value: object) -> str:
+        def shown(value: float | None) -> str:
             return "—" if value is None else f"{float(value):.6g}"
 
         target = shown(item["target"])

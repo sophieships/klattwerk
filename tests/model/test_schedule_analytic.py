@@ -139,9 +139,7 @@ def _assert_contiguous(schedule: CycleSchedule) -> None:
     assert schedule.events[0].start_time_s == 0.0
 
 
-def _line_amplitudes(
-    times_s: np.ndarray, values: np.ndarray, freqs_hz: np.ndarray
-) -> np.ndarray:
+def _line_amplitudes(times_s: np.ndarray, values: np.ndarray, freqs_hz: np.ndarray) -> np.ndarray:
     """Sine-amplitude estimate at each frequency by complex projection.
 
     ``A(nu) = (2 / N) |sum_k x_k exp(-2 pi i nu t_k)|`` recovers the amplitude of a
@@ -379,9 +377,7 @@ def test_slow_ramp_has_no_integer_sample_staircase() -> None:
         RAMP_SECOND_DIFF_LIMIT,
     )
 
-    expected_times = ref.linear_glide_event_time_s(
-        f_start_hz, slope, np.arange(periods.size + 1)
-    )
+    expected_times = ref.linear_glide_event_time_s(f_start_hz, slope, np.arange(periods.size + 1))
     detrended = periods - np.diff(expected_times)
     residual_jitter_pct = (
         100.0 * float(np.mean(np.abs(np.diff(detrended)))) / float(np.mean(periods))
@@ -473,9 +469,7 @@ def test_flutter_modulation_lines_recovered_from_period_sequence() -> None:
     _assert_within("flutter line frequency error [Hz]", worst_freq_err_hz, 0.05)
     _assert_within("flutter line amplitude relative error", worst_amp_rel_err, 0.05)
 
-    off_line = float(
-        _line_amplitudes(midpoints_s, detrended, np.asarray([9.7]))[0]
-    )
+    off_line = float(_line_amplitudes(midpoints_s, detrended, np.asarray([9.7]))[0])
     _assert_within(
         "off-line (9.7 Hz) amplitude / weakest expected line",
         off_line / (line_amplitude_hz * float(np.sinc(12.7 / f0_hz))),
@@ -586,9 +580,7 @@ def test_partial_final_cycle_is_guard_and_counts_match_horizon(
     assert schedule.target_amplitudes().size == n_target_expected
 
     straddling = [
-        event
-        for event in schedule.events
-        if event.start_time_s < duration_s < event.end_time_s
+        event for event in schedule.events if event.start_time_s < duration_s < event.end_time_s
     ]
     assert len(straddling) == 1, "exactly one partial final cycle must contain duration_s"
     assert straddling[0].is_guard, "the partial final cycle must be excluded from the target set"

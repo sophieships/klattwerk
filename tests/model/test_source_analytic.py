@@ -249,9 +249,7 @@ def _reference_chain(spec: VoiceSpec, factor: int) -> np.ndarray:
     phase = phase_abs - np.floor(phase_abs)
     pulse = reference.normalized_flow_pulse(phase, float(spec.source.open_quotient.values[0]))
 
-    g_r = 1.0 / reference.first_difference_magnitude(
-        constants.RADIATION_NORMALIZATION_HZ, fs_os
-    )
+    g_r = 1.0 / reference.first_difference_magnitude(constants.RADIATION_NORMALIZATION_HZ, fs_os)
     radiated = reference.first_difference(pulse, g_r)
     voiced = radiated * 10.0 ** (float(spec.source.voicing_gain_db.values[0]) / 20.0)
 
@@ -303,6 +301,7 @@ def test_pulse_rejects_out_of_domain_quotients() -> None:
 
 # --- §8.1: radiation -----------------------------------------------------------------------
 
+
 def test_radiation_gain_normalizes_1khz_at_every_supported_rate() -> None:
     """``g_r`` makes ``|R|`` exactly 1 at 1 kHz, to floating-point error (§8.1)."""
     worst = 0.0
@@ -350,6 +349,7 @@ def test_radiation_rejects_unsupported_rate() -> None:
 
 # --- §8.2: spectral tilt -------------------------------------------------------------------
 
+
 def test_tilt_attenuation_meets_the_analytic_requirement() -> None:
     """Realized 3 kHz attenuation equals ``T`` to 1e-6 dB over the envelope (§8.2)."""
     worst = 0.0
@@ -357,9 +357,7 @@ def test_tilt_attenuation_meets_the_analytic_requirement() -> None:
         for tilt_db in TILT_GRID_DB:
             pole = tilt_pole(tilt_db, fs_os)
             assert 0.0 < pole < 1.0
-            realized = reference.one_pole_attenuation_db(
-                pole, constants.TILT_REFERENCE_HZ, fs_os
-            )
+            realized = reference.one_pole_attenuation_db(pole, constants.TILT_REFERENCE_HZ, fs_os)
             worst = max(worst, abs(realized - tilt_db))
     _assert_within("tilt 3 kHz attenuation residual [dB]", worst, TILT_ATTENUATION_LIMIT_DB)
 
@@ -429,6 +427,7 @@ def test_tilt_rejects_out_of_domain_inputs() -> None:
 
 
 # --- render_source: geometry, determinism, chain conformance -------------------------------
+
 
 def test_render_length_is_the_rounded_duration() -> None:
     """``N_out = round(duration_s * fs)``, half to even, both stems (§3.2, §15.4)."""
@@ -511,6 +510,7 @@ def test_voicing_gain_is_an_exact_digital_gain() -> None:
 
 # --- render_source: aspiration contract and stream independence ----------------------------
 
+
 def test_aspiration_is_exactly_stream_times_gain() -> None:
     """The stem is the ``aspiration`` stream's §10.3 mapping times its dB gain — no
     variance correction, no shaping (§10.4)."""
@@ -556,6 +556,7 @@ def test_aspiration_is_independent_of_every_other_control() -> None:
 
 
 # --- render_source: refusals and diagnostics -----------------------------------------------
+
 
 def test_nonfinite_sample_is_a_structured_refusal() -> None:
     """An overflowing gain yields ``NONFINITE_SAMPLE``, never a partial render (§14.4)."""

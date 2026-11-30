@@ -44,6 +44,7 @@ import functools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 from scipy.signal import lfilter
@@ -75,7 +76,9 @@ def _system_fma() -> Callable[[float, float, float], float]:
     platform C runtime's C99 ``fma`` so the DSP's one-rounding contract remains intact.
     """
     if hasattr(math, "fma"):
-        return math.fma
+        # A typed name: the Python 3.11 and 3.12 stubs have no math.fma, so it is Any there.
+        fma: Callable[[float, float, float], float] = math.fma
+        return fma
 
     library_names: list[str | None] = [ctypes.util.find_library("m"), None]
     if hasattr(ctypes, "WinDLL"):
@@ -416,9 +419,7 @@ def _lfilter_fuses_multiply_add() -> bool:
         y2p, y1p = y1p, y_p
         y_fused[n] = y_f = _fma(a0, x_n, _fma(b, y1f, c * y2f))
         y2f, y1f = y1f, y_f
-    y_lf, _ = lfilter(
-        np.array([a0]), np.array([1.0, -b, -c]), x, zi=np.zeros(2, dtype=np.float64)
-    )
+    y_lf, _ = lfilter(np.array([a0]), np.array([1.0, -b, -c]), x, zi=np.zeros(2, dtype=np.float64))
     if np.array_equal(y_lf, y_plain):
         return False
     if np.array_equal(y_lf, y_fused):
@@ -549,7 +550,10 @@ def _resonate_per_sample(
     y2 = float(state[1])
     fused = _lfilter_fuses_multiply_add()
     for n in range(x.size):
-        a, b, c = _raw_coefficients(frequency_hz[n], bandwidth_hz[n], sample_rate_hz)
+        a, b, c = cast(
+            "tuple[float, float, float]",
+            _raw_coefficients(frequency_hz[n], bandwidth_hz[n], sample_rate_hz),
+        )
         if fused:
             y_n = _fma(a, float(x[n]), _fma(b, y1, c * y2))
         else:
@@ -587,7 +591,10 @@ def _resonate_block(
     for start in range(0, x.size, TIME_VARYING_BLOCK_LEN):
         stop = min(start + TIME_VARYING_BLOCK_LEN, x.size)
         mid = start + (stop - start) // 2
-        a, b, c = _raw_coefficients(frequency_hz[mid], bandwidth_hz[mid], sample_rate_hz)
+        a, b, c = cast(
+            "tuple[float, float, float]",
+            _raw_coefficients(frequency_hz[mid], bandwidth_hz[mid], sample_rate_hz),
+        )
         for n in range(start, stop):
             if fused:
                 y_n = _fma(a, float(x[n]), _fma(b, y1, c * y2))
@@ -715,8 +722,7 @@ def _cascade_shapes(
         for name, arr in (("formants_hz", freq), ("bandwidths_hz", band)):
             if arr.ndim == 2 and arr.shape != target:
                 raise TypeError(
-                    f"time-varying {name} must have shape {target} to match x; "
-                    f"got {arr.shape}"
+                    f"time-varying {name} must have shape {target} to match x; got {arr.shape}"
                 )
         freq = np.broadcast_to(freq, target)
         band = np.broadcast_to(band, target)
@@ -797,8 +803,7 @@ def cascade(
         bad_row = np.flatnonzero(~np.all(np.diff(freq, axis=-1) > 0.0, axis=-1).ravel())[0]
         raise ModelError(
             ModelErrorCode.FORMANT_ORDERING_VIOLATION,
-            "formants must be strictly ascending (F1 < F2 < F3 < F4 < F5) at every "
-            "resolved time",
+            "formants must be strictly ascending (F1 < F2 < F3 < F4 < F5) at every resolved time",
             {"row": int(bad_row)},
         )
 
@@ -884,7 +889,7 @@ def cascade_response(
     _validate_sections(freq, band, float(sample_rate_hz))
     f_eval = np.asarray(frequencies_hz, dtype=np.float64)
     z_inv = np.exp(-2j * np.pi * f_eval / sample_rate_hz)
-    response = np.ones_like(z_inv)
+    response: np.ndarray = np.ones_like(z_inv)
     for section in range(freq.size):
         a, b, c = _raw_coefficients(
             float(freq[section]), float(band[section]), float(sample_rate_hz)

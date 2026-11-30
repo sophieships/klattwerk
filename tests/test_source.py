@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 
 from klattwerk.params import ParamTrack, SynthConfig
@@ -41,7 +43,7 @@ def period_peaks(result: SourceResult) -> np.ndarray:
     """Peak |voiced| per period (fully voiced render; final period excluded)."""
     starts = np.concatenate([[0.0], np.cumsum(result.periods)])
     peaks = []
-    for a, b in zip(starts[:-2], starts[1:-1], strict=True):
+    for a, b in itertools.pairwise(starts[:-1]):
         lo = int(np.ceil(a * CONFIG.sample_rate))
         hi = int(np.ceil(b * CONFIG.sample_rate))
         peaks.append(np.max(np.abs(result.voiced[lo:hi])))

@@ -21,7 +21,7 @@ runner = CliRunner()
 
 def _voiced_signal(duration_s: float = 0.5) -> np.ndarray:
     """Small inline pulse train through one resonator; enough to analyze."""
-    n = int(round(duration_s * _FS))
+    n = round(duration_s * _FS)
     excitation = np.zeros(n, dtype=np.float64)
     excitation[np.arange(0, n, 315)] = 1.0  # 140 Hz at 44100 Hz
     r = math.exp(-math.pi * 90.0 / _FS)

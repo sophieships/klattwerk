@@ -94,8 +94,7 @@ def test_renderer_suite_does_not_import_the_analyzer() -> None:
                     offenders.append(f"{source.relative_to(REPO_ROOT)} imports {name!r}")
     assert scanned >= 20, f"vacuity guard: only {scanned} files scanned"
     assert not offenders, (
-        "the renderer suite must not reach into the analyzer distribution:\n"
-        + "\n".join(offenders)
+        "the renderer suite must not reach into the analyzer distribution:\n" + "\n".join(offenders)
     )
 
 

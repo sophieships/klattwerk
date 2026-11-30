@@ -26,9 +26,7 @@ from klattwerk.model.rng import (
     open_stream,
 )
 
-_VECTORS_PATH = (
-    Path(__file__).resolve().parents[2] / "fixtures" / "golden" / "rng-vectors-v1.json"
-)
+_VECTORS_PATH = Path(__file__).resolve().parents[2] / "fixtures" / "golden" / "rng-vectors-v1.json"
 _VECTOR_SEEDS = (0, 1, 7819304821, 2**64 - 1)
 
 with _VECTORS_PATH.open(encoding="utf-8") as fh:
@@ -130,9 +128,7 @@ def test_derived_state_depends_on_seed_and_stream() -> None:
     """Every (seed, stream) pair yields a distinct state: both inputs matter."""
     seeds = (0, 1, 2, 3, 7819304821, 2**64 - 1)
     states = {
-        derive_stream_state(seed, name)
-        for seed in seeds
-        for name in constants.RNG_STREAM_NAMES
+        derive_stream_state(seed, name) for seed in seeds for name in constants.RNG_STREAM_NAMES
     }
     assert len(states) == len(seeds) * len(constants.RNG_STREAM_NAMES)
 
@@ -232,9 +228,7 @@ def test_state_round_trips_through_property() -> None:
     snapshot = original.state
     resumed = Xoshiro256StarStar(snapshot)
     assert resumed.state == snapshot
-    assert [original.next_u64() for _ in range(100)] == [
-        resumed.next_u64() for _ in range(100)
-    ]
+    assert [original.next_u64() for _ in range(100)] == [resumed.next_u64() for _ in range(100)]
     assert np.array_equal(original.uniform_pm1(50), resumed.uniform_pm1(50))
     assert original.state == resumed.state
 

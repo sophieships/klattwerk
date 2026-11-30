@@ -145,7 +145,7 @@ def _synthesize_voice(
     """
     rng = np.random.default_rng(seed)
     fs = float(sample_rate_hz)
-    n = int(round(duration_s * fs))
+    n = round(duration_s * fs)
     half_width = _KERNEL_HALF_WIDTH
     mean_period_s = 1.0 / f0_hz
     last_start_s = (n - half_width - 2) / fs
@@ -199,9 +199,7 @@ def _synthesize_voice(
     for frequency, bandwidth in formants:
         radius = math.exp(-math.pi * bandwidth / fs)
         theta = 2.0 * math.pi * frequency / fs
-        x = sps.lfilter(
-            [1.0 - radius], [1.0, -2.0 * radius * math.cos(theta), radius * radius], x
-        )
+        x = sps.lfilter([1.0 - radius], [1.0, -2.0 * radius * math.cos(theta), radius * radius], x)
 
     x = 0.5 * x / float(np.max(np.abs(x)))
     if hnr_db is not None:
@@ -234,35 +232,69 @@ def _build_corpus() -> dict[str, Condition]:
     rng = np.random.default_rng(2026)
     corpus: dict[str, Condition] = {
         "clean_modal_44100": _synthesize_voice(
-            sample_rate_hz=44100, duration_s=1.2, f0_hz=120.0, formants=_MODAL_FORMANTS,
-            hnr_db=40.0, seed=101,
+            sample_rate_hz=44100,
+            duration_s=1.2,
+            f0_hz=120.0,
+            formants=_MODAL_FORMANTS,
+            hnr_db=40.0,
+            seed=101,
         ),
         "clean_modal_48000": _synthesize_voice(
-            sample_rate_hz=48000, duration_s=1.2, f0_hz=120.0, formants=_MODAL_FORMANTS,
-            hnr_db=40.0, seed=102,
+            sample_rate_hz=48000,
+            duration_s=1.2,
+            f0_hz=120.0,
+            formants=_MODAL_FORMANTS,
+            hnr_db=40.0,
+            seed=102,
         ),
         "perturbed_44100": _synthesize_voice(
-            sample_rate_hz=44100, duration_s=1.2, f0_hz=150.0, formants=_WIDE_FORMANTS,
-            jitter_pct=1.0, shimmer_pct=5.0, hnr_db=20.0, source_rolloff=True, seed=103,
+            sample_rate_hz=44100,
+            duration_s=1.2,
+            f0_hz=150.0,
+            formants=_WIDE_FORMANTS,
+            jitter_pct=1.0,
+            shimmer_pct=5.0,
+            hnr_db=20.0,
+            source_rolloff=True,
+            seed=103,
         ),
         "perturbed_48000": _synthesize_voice(
-            sample_rate_hz=48000, duration_s=1.2, f0_hz=150.0, formants=_WIDE_FORMANTS,
-            jitter_pct=1.0, shimmer_pct=5.0, hnr_db=20.0, source_rolloff=True, seed=104,
+            sample_rate_hz=48000,
+            duration_s=1.2,
+            f0_hz=150.0,
+            formants=_WIDE_FORMANTS,
+            jitter_pct=1.0,
+            shimmer_pct=5.0,
+            hnr_db=20.0,
+            source_rolloff=True,
+            seed=104,
         ),
         "high_f0_44100": _synthesize_voice(
-            sample_rate_hz=44100, duration_s=1.2, f0_hz=220.0, formants=_MODAL_FORMANTS,
-            hnr_db=40.0, seed=105,
+            sample_rate_hz=44100,
+            duration_s=1.2,
+            f0_hz=220.0,
+            formants=_MODAL_FORMANTS,
+            hnr_db=40.0,
+            seed=105,
         ),
         # F0 90 keeps the octave-down candidate (45 Hz) outside the default
         # 50-500 Hz search range; the octave_risk conditions below put the
         # candidate *inside* the range on purpose.
         "breathy_44100": _synthesize_voice(
-            sample_rate_hz=44100, duration_s=1.2, f0_hz=90.0, formants=_MODAL_FORMANTS,
-            hnr_db=5.0, seed=106,
+            sample_rate_hz=44100,
+            duration_s=1.2,
+            f0_hz=90.0,
+            formants=_MODAL_FORMANTS,
+            hnr_db=5.0,
+            seed=106,
         ),
         "moderate_noise_44100": _synthesize_voice(
-            sample_rate_hz=44100, duration_s=1.2, f0_hz=140.0, formants=_MODAL_FORMANTS,
-            hnr_db=20.0, seed=107,
+            sample_rate_hz=44100,
+            duration_s=1.2,
+            f0_hz=140.0,
+            formants=_MODAL_FORMANTS,
+            hnr_db=20.0,
+            seed=107,
         ),
         # In-range-octave stress: F0 130 at 5 dB HNR keeps the octave-down
         # candidate (65 Hz) inside the default 50-500 Hz search range. The
@@ -270,12 +302,20 @@ def _build_corpus() -> dict[str, Condition]:
         # submultiple would be a target-relevant failure. Only F0 and
         # document coherence are asserted on these conditions.
         "octave_risk_44100": _synthesize_voice(
-            sample_rate_hz=44100, duration_s=1.2, f0_hz=130.0, formants=_MODAL_FORMANTS,
-            hnr_db=5.0, seed=108,
+            sample_rate_hz=44100,
+            duration_s=1.2,
+            f0_hz=130.0,
+            formants=_MODAL_FORMANTS,
+            hnr_db=5.0,
+            seed=108,
         ),
         "octave_risk_48000": _synthesize_voice(
-            sample_rate_hz=48000, duration_s=1.2, f0_hz=130.0, formants=_MODAL_FORMANTS,
-            hnr_db=5.0, seed=109,
+            sample_rate_hz=48000,
+            duration_s=1.2,
+            f0_hz=130.0,
+            formants=_MODAL_FORMANTS,
+            hnr_db=5.0,
+            seed=109,
         ),
         "noise_only_44100": Condition(
             samples=0.1 * rng.standard_normal(44100),
@@ -510,8 +550,7 @@ def _iter_scalar_documents(document: dict) -> list[tuple[str, dict]]:
     ]
     formants = estimates["formants"]
     pairs.extend(
-        (f"formant_f{slot + 1}", entry)
-        for slot, entry in enumerate(formants["frequencies_hz"])
+        (f"formant_f{slot + 1}", entry) for slot, entry in enumerate(formants["frequencies_hz"])
     )
     pairs.extend(
         (f"formant_b{slot + 1}", entry) for slot, entry in enumerate(formants["bandwidths_hz"])

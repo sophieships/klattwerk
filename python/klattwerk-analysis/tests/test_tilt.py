@@ -158,9 +158,9 @@ class TestHardSignalsAndArguments:
         assert result.status == "failed"
 
     def test_malformed_arguments_raise(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="x must be 1-D"):
             residual_tilt_db_at_3khz(np.zeros((10, 2)), FS)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="sample_rate_hz must be positive"):
             residual_tilt_db_at_3khz(np.zeros(FS), -1)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="f0_hz must be a positive finite number or None"):
             residual_tilt_db_at_3khz(np.zeros(FS), FS, f0_hz=0.0)

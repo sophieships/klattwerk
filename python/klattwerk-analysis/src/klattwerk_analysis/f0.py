@@ -78,6 +78,8 @@ voiced one, so it cannot invent voicing.
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 from scipy.fft import irfft, next_fast_len, rfft
 
@@ -176,7 +178,7 @@ def _difference_function(frames: np.ndarray, window: int, tau_max: int) -> np.nd
     cross = irfft(spectrum_full * np.conj(spectrum_head), n=nfft, axis=1)[:, : tau_max + 1]
 
     diff = energy[:, :1] + energy - 2.0 * cross
-    return np.maximum(diff, 0.0)
+    return cast("np.ndarray", np.maximum(diff, 0.0))
 
 
 def _cmndf(diff: np.ndarray) -> np.ndarray:
@@ -196,7 +198,7 @@ def _cmndf(diff: np.ndarray) -> np.ndarray:
     numpy.ndarray
         CMNDF with the same shape as ``diff``.
     """
-    n_frames, n_lags = diff.shape
+    _, n_lags = diff.shape
     out = np.ones_like(diff)
     running = np.cumsum(diff[:, 1:], axis=1)
     taus = np.arange(1, n_lags, dtype=np.float64)
@@ -237,9 +239,7 @@ def _select_lag(cmndf_row: np.ndarray, tau_min: int, tau_max: int) -> int:
     return tau_min + int(np.argmin(search))
 
 
-def _disambiguate_submultiple(
-    cmndf_row: np.ndarray, tau: int, tau_min: int, tau_max: int
-) -> int:
+def _disambiguate_submultiple(cmndf_row: np.ndarray, tau: int, tau_min: int, tau_max: int) -> int:
     """Prefer the smallest lag with a comparably deep CMNDF minimum.
 
     The fundamental period is the smallest lag at which the signal matches a
@@ -324,7 +324,7 @@ def _refine_lag(diff_row: np.ndarray, tau: int, tau_max: int) -> float:
     delta = 0.5 * (left - right) / curvature
     if abs(delta) > 1.0:
         return float(tau)
-    return tau + delta
+    return cast("float", tau + delta)
 
 
 def _continuity_pass(
@@ -367,7 +367,7 @@ def _continuity_pass(
     log_tolerance = np.log(_CONTINUITY_TOLERANCE)
 
     for i in np.flatnonzero(voiced):
-        lo = max(0, i - _CONTINUITY_HALF_WINDOW)
+        lo = cast("int", max(0, i - _CONTINUITY_HALF_WINDOW))
         hi = min(n, i + _CONTINUITY_HALF_WINDOW + 1)
         neighbor_mask = voiced[lo:hi].copy()
         neighbor_mask[i - lo] = False
@@ -473,7 +473,7 @@ def track_f0(
         # Non-finite samples are a producing-chain defect, not periodicity
         # evidence: those frames are forced unvoiced and excluded from the
         # FFT math so NaN cannot propagate across the batch.
-        finite_rows = np.isfinite(frames).all(axis=1)
+        finite_rows = cast("np.ndarray", np.isfinite(frames).all(axis=1))
         if not finite_rows.all():
             frames = np.where(np.isfinite(frames), frames, 0.0)
 
@@ -571,9 +571,8 @@ def summarize_f0(
     if summary is None:  # pragma: no cover - unreachable by construction
         return inconclusive("hz", _METHOD, "no confident voiced frames", n_frames=n_frames)
     median_hz, mean_confidence = summary
-    if (
-        median_hz <= f0_min_hz * (1.0 + _BOUNDARY_MEDIAN_REL_TOL)
-        or median_hz >= f0_max_hz * (1.0 - _BOUNDARY_MEDIAN_REL_TOL)
+    if median_hz <= f0_min_hz * (1.0 + _BOUNDARY_MEDIAN_REL_TOL) or median_hz >= f0_max_hz * (
+        1.0 - _BOUNDARY_MEDIAN_REL_TOL
     ):
         return inconclusive(
             "hz",

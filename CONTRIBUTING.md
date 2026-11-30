@@ -17,11 +17,16 @@ Canonical, from `AGENTS.md`. Use `uv`; never bare `python`, `pytest`, or `ruff`.
 ```bash
 uv run pytest -q -n auto          # full suite, parallel — the canonical run
 uv run pytest -q                  # serial, when a parallel run obscures a failure
-uv run ruff check src tests       # lint; must be clean
+make check                        # ruff check, ruff format --check, mypy; must be clean
 ```
 
-Both must be green before a branch is offered for merge. "Tests pass" without the exact
-commands, the test counts, and the paths to generated evidence is not a result — see §7.
+`make check` is the static-check target CI runs; `make sync` installs the dependencies and
+enables the `.githooks/pre-commit` hook, which runs it before each commit. `make format`
+applies the formatter.
+
+The suite and `make check` must be green before a branch is offered for merge. "Tests pass"
+without the exact commands, the test counts, and the paths to generated evidence is not a
+result — see §7.
 
 Working commands for the lab: `make serve` (control room, <http://127.0.0.1:8641>) and
 `make demo` (listening suite, writes gitignored `demos/`).

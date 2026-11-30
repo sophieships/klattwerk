@@ -58,6 +58,7 @@ def _require_lab_extra() -> None:
         typer.echo("The control room requires: pip install 'klattwerk[lab]'", err=True)
         raise typer.Exit(code=1) from exc
 
+
 VoiceOption = Annotated[
     str, typer.Option("--voice", help="Voice profile name; see 'klattwerk info'.")
 ]
@@ -165,9 +166,7 @@ def vowel(
 
 @app.command()
 def glide(
-    vowels: Annotated[
-        list[str], typer.Argument(help="Vowel keys to glide through, in order.")
-    ],
+    vowels: Annotated[list[str], typer.Argument(help="Vowel keys to glide through, in order.")],
     voice: VoiceOption = "masc",
     duration: Annotated[float, typer.Option(min=0.01, help="Total length in seconds.")] = 2.0,
     seed: SeedOption = 0,
@@ -185,9 +184,7 @@ def glide(
 def morph(
     voice_a: Annotated[str, typer.Argument(help="Starting voice profile.")],
     voice_b: Annotated[str, typer.Argument(help="Ending voice profile.")],
-    vowel: Annotated[
-        str, typer.Option("--vowel", help="Vowel held throughout the morph.")
-    ] = "a",
+    vowel: Annotated[str, typer.Option("--vowel", help="Vowel held throughout the morph.")] = "a",
     duration: Annotated[float, typer.Option(min=0.01, help="Length in seconds.")] = 4.0,
     seed: SeedOption = 0,
     output: OutputOption = None,

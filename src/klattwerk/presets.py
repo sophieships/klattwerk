@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from typing import cast
 
 import numpy as np
 
@@ -274,10 +275,14 @@ def tube_profile(
     return VoiceProfile(
         name=name or f"tube-{dispersion:g}hz-{fundamental:g}hz",
         f0=fundamental,
-        formants=formants,
-        bandwidths=tuple(bandwidth * bandwidth_scale for bandwidth in base.bandwidths),
+        formants=cast("tuple[float, float, float, float, float]", formants),
+        bandwidths=cast(
+            "tuple[float, float, float, float, float]",
+            tuple(bandwidth * bandwidth_scale for bandwidth in base.bandwidths),
+        ),
         **source,
     )
+
 
 PROFILE_VOWEL_BLEND: dict[str, float] = {
     "masc": 0.0,

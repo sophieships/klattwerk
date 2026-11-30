@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 
@@ -241,9 +242,7 @@ class PhaseIntegral:
         # Segment boundaries: t = 0 plus every knot strictly inside (0, inf). Each
         # resulting segment lies within one knot interval (or a held region), so the
         # baseline is a single linear piece on it.
-        starts = np.asarray(
-            [0.0] + [float(t) for t in knot_times if t > 0.0], dtype=np.float64
-        )
+        starts = np.asarray([0.0] + [float(t) for t in knot_times if t > 0.0], dtype=np.float64)
         n_segments = int(starts.size)
 
         values = np.asarray(f0.evaluate(starts), dtype=np.float64)
@@ -304,7 +303,7 @@ class PhaseIntegral:
                     - q * self._sin_at_start[i][seg_index] / (omega * omega)
                 )
             phi = phi + self._k_f * acc
-        return phi
+        return cast("float | np.ndarray", phi)
 
     def _f_inst_lower_bound_hz(self, start_s: float, end_s: float) -> float:
         """Analytic lower bound on ``f_inst`` over ``[start_s, end_s]``.

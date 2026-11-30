@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 
@@ -118,15 +118,14 @@ class ScalarEstimate:
                 raise ValueError(f"details keys must be strings, got {key!r}")
             if isinstance(entry, bool) or not isinstance(entry, int | float | str):
                 raise ValueError(
-                    f"details[{key!r}] must be a float, int, or str, "
-                    f"got {type(entry).__name__}"
+                    f"details[{key!r}] must be a float, int, or str, got {type(entry).__name__}"
                 )
             if isinstance(entry, float) and not math.isfinite(entry):
                 raise ValueError(
                     f"details[{key!r}] must be finite to stay JSON-serializable, got {entry!r}"
                 )
 
-    def to_document(self) -> dict:
+    def to_document(self) -> dict[str, Any]:
         """Return a JSON-ready plain dict of this estimate.
 
         Returns

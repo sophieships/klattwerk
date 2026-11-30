@@ -55,6 +55,7 @@ import json
 import math
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -125,7 +126,7 @@ class AnalysisProfile:
     formant_ceiling_hz: float = 5500.0
     profile_name: str = "generic"
 
-    def to_document(self) -> dict:
+    def to_document(self) -> dict[str, Any]:
         """Return a JSON-ready plain dict of the profile fields."""
         return {
             "f0_min_hz": float(self.f0_min_hz),
@@ -176,7 +177,7 @@ class AnalysisResult:
     profile: AnalysisProfile
     sample_rate_hz: int
 
-    def to_document(self) -> dict:
+    def to_document(self) -> dict[str, Any]:
         """Return the ``analysis.json`` payload as a plain dict.
 
         Returns
@@ -244,9 +245,7 @@ def _validate_configuration(profile: AnalysisProfile, sample_rate_hz: int) -> No
         is outside the analyzable range for that rate.
     """
     if isinstance(sample_rate_hz, bool) or not isinstance(sample_rate_hz, int):
-        raise ValueError(
-            f"sample_rate_hz must be an int, got {type(sample_rate_hz).__name__}"
-        )
+        raise ValueError(f"sample_rate_hz must be an int, got {type(sample_rate_hz).__name__}")
     if sample_rate_hz <= 0:
         raise ValueError(f"sample_rate_hz must be positive, got {sample_rate_hz}")
 
@@ -261,14 +260,11 @@ def _validate_configuration(profile: AnalysisProfile, sample_rate_hz: int) -> No
     if f0_max > sample_rate_hz / 4.0:
         # The strictest estimator constraint (HNR needs >= 4 samples/period).
         raise ValueError(
-            f"f0_max_hz must be at most sample_rate_hz/4 "
-            f"({sample_rate_hz / 4.0} Hz), got {f0_max}"
+            f"f0_max_hz must be at most sample_rate_hz/4 ({sample_rate_hz / 4.0} Hz), got {f0_max}"
         )
 
     if isinstance(profile.n_formants, bool) or not isinstance(profile.n_formants, int):
-        raise ValueError(
-            f"n_formants must be an int, got {type(profile.n_formants).__name__}"
-        )
+        raise ValueError(f"n_formants must be an int, got {type(profile.n_formants).__name__}")
     if not 1 <= profile.n_formants <= 9:
         raise ValueError(f"n_formants must be in [1, 9], got {profile.n_formants}")
 
@@ -302,7 +298,7 @@ def _scale_by_voicing(estimate: ScalarEstimate, voiced_fraction: float) -> Scala
     )
 
 
-def _formants_document(formants: FormantsResult) -> dict:
+def _formants_document(formants: FormantsResult) -> dict[str, Any]:
     """JSON-ready document for a :class:`FormantsResult`."""
     return {
         "frequencies_hz": [estimate.to_document() for estimate in formants.frequencies],

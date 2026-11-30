@@ -66,9 +66,7 @@ class LevelMetrics:
     nonfinite_sample_count: int
 
 
-def level_metrics(
-    waveform: np.ndarray, sample_rate_hz: int, duration_s: float
-) -> LevelMetrics:
+def level_metrics(waveform: np.ndarray, sample_rate_hz: int, duration_s: float) -> LevelMetrics:
     """Compute the §16.3 level metrics of a rendered waveform.
 
     Parameters
@@ -100,9 +98,7 @@ def level_metrics(
     return LevelMetrics(
         peak=float(np.max(abs_finite)) if abs_finite.size else 0.0,
         rms_full=float(np.sqrt(np.mean(np.square(x)))),
-        rms_steady_state=(
-            float(np.sqrt(np.mean(np.square(steady)))) if steady.size else 0.0
-        ),
+        rms_steady_state=(float(np.sqrt(np.mean(np.square(steady)))) if steady.size else 0.0),
         steady_state_region_s=region,
         dc_offset=float(np.mean(x)),
         clipped_sample_count=int(np.count_nonzero(abs_finite > 1.0)),

@@ -145,17 +145,15 @@ def hnr_track(
     if sample_rate_hz <= 0:
         raise ValueError(f"sample_rate_hz must be positive, got {sample_rate_hz}")
     if not (0.0 < f0_min_hz < f0_max_hz):
-        raise ValueError(
-            f"need 0 < f0_min_hz < f0_max_hz, got {f0_min_hz!r} and {f0_max_hz!r}"
-        )
+        raise ValueError(f"need 0 < f0_min_hz < f0_max_hz, got {f0_min_hz!r} and {f0_max_hz!r}")
     if f0_max_hz > sample_rate_hz / 4.0:
         raise ValueError(
             f"f0_max_hz={f0_max_hz!r} leaves fewer than 4 samples per period "
             f"at {sample_rate_hz} Hz; the autocorrelation peak is unresolvable"
         )
 
-    frame_len = int(round(_PERIODS_PER_FRAME * sample_rate_hz / f0_min_hz))
-    hop = max(1, int(round(_HOP_S * sample_rate_hz)))
+    frame_len = round(_PERIODS_PER_FRAME * sample_rate_hz / f0_min_hz)
+    hop = max(1, round(_HOP_S * sample_rate_hz))
     # Integer lag search range covering periods of [f0_max, f0_min]. One
     # extra lag on each side feeds the parabolic interpolation neighbors.
     lag_min = int(np.floor(sample_rate_hz / f0_max_hz))
@@ -243,7 +241,7 @@ def _peak_with_parabolic_refinement(
     denom = y_left - 2.0 * y_mid + y_right
     interior = (k > lag_min) & (k < lag_max) & (denom < 0.0)
 
-    peak = y_mid.copy()
+    peak: np.ndarray = y_mid.copy()
     if np.any(interior):
         half_slope = 0.5 * (y_left[interior] - y_right[interior])
         offset = np.clip(half_slope / denom[interior], -0.5, 0.5)

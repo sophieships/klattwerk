@@ -172,7 +172,7 @@ class TestFrameTrackValidation:
             values=np.array([1.0, 2.0]),
             confidence=np.array([1.0, 1.0]),
         )
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="read-only"):
             track.values[0] = 5.0
         source[0] = 99.0  # mutating the caller's array must not reach the track
         assert track.times_s[0] == pytest.approx(0.01)

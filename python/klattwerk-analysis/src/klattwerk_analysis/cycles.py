@@ -102,6 +102,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 
@@ -285,9 +286,9 @@ def find_cycles(
         return _inconclusive_track("non-finite samples present", f0)
     if period_prior < _MIN_PERIOD_SAMPLES:
         return _inconclusive_track("f0 prior leaves too few samples per period", f0)
-    guard = int(round(_STARTUP_GUARD_S * fs))
+    guard = round(_STARTUP_GUARD_S * fs)
     # Room for the anchor plus at least ~3 periods of trackable signal.
-    if signal.size < guard + int(math.ceil(3.5 * period_prior)):
+    if signal.size < guard + math.ceil(3.5 * period_prior):
         return _inconclusive_track("signal too short for cycle tracking", f0)
 
     matching = _matching_lowpass(signal)
@@ -300,7 +301,7 @@ def find_cycles(
     back_marks, back_corrs, back_stop = _track(matching, anchor, period_prior, window, -1)
     fwd_marks, fwd_corrs, fwd_stop = _track(matching, anchor, period_prior, window, +1)
 
-    marks = back_marks[::-1] + [float(anchor)] + fwd_marks
+    marks = [*back_marks[::-1], float(anchor), *fwd_marks]
     correlations = back_corrs[::-1] + fwd_corrs
     boundary_times = np.asarray(marks, dtype=np.float64) / fs
     periods = np.diff(boundary_times)
@@ -368,10 +369,10 @@ def _track(
     expected = period_prior
     position = float(anchor)
     while True:
-        start = int(round(position))
-        length = max(8, int(round(_TEMPLATE_FRACTION * expected)))
-        lag_lo = max(2, int(math.floor(expected * (1.0 - window))))
-        lag_hi = int(math.ceil(expected * (1.0 + window)))
+        start = round(position)
+        length = max(8, round(_TEMPLATE_FRACTION * expected))
+        lag_lo = max(2, math.floor(expected * (1.0 - window)))
+        lag_hi = math.ceil(expected * (1.0 + window))
         if lag_hi - lag_lo < 3:
             return marks, correlations, "degenerate_search_window"
         # One extra lag on each side so an acceptance-range peak always has
@@ -515,12 +516,10 @@ def _bl_values(samples: np.ndarray, positions: np.ndarray) -> np.ndarray:
     indices = base[:, None] + offsets[None, :]
     distances = positions[:, None] - indices
     in_support = np.abs(distances) < _INTERP_HALF_WIDTH
-    taper = np.where(
-        in_support, 0.5 * (1.0 + np.cos(np.pi * distances / _INTERP_HALF_WIDTH)), 0.0
-    )
+    taper = np.where(in_support, 0.5 * (1.0 + np.cos(np.pi * distances / _INTERP_HALF_WIDTH)), 0.0)
     valid = (indices >= 0) & (indices < samples.size)
     kernel = np.sinc(distances) * taper * valid
-    return (samples[np.clip(indices, 0, samples.size - 1)] * kernel).sum(axis=1)
+    return cast("np.ndarray", (samples[np.clip(indices, 0, samples.size - 1)] * kernel).sum(axis=1))
 
 
 def _refine_extremum_bl(
@@ -544,7 +543,7 @@ def _refine_extremum_bl(
     grid_hi = min(float(index) + 1.0, float(samples.size - 1), np.inf if hi is None else hi)
     if grid_hi <= grid_lo:
         return float(index), float(samples[index])
-    n_steps = max(int(round((grid_hi - grid_lo) * _FINE_STEPS_PER_SAMPLE)), 2)
+    n_steps = max(round((grid_hi - grid_lo) * _FINE_STEPS_PER_SAMPLE), 2)
     grid = np.linspace(grid_lo, grid_hi, n_steps + 1)
     values = _bl_values(samples, grid)
     best = int(np.argmax(values)) if find_max else int(np.argmin(values))
@@ -573,8 +572,8 @@ def _cycle_amplitudes(signal: np.ndarray, marks: list[float]) -> np.ndarray:
         span = marks[k + 1] - marks[k]
         left_edge = max(marks[k] - _AMPLITUDE_HALF_FRACTION * span, 0.0)
         right_edge = min(marks[k] + _AMPLITUDE_HALF_FRACTION * span, float(signal.size - 1))
-        i0 = int(math.ceil(left_edge))
-        i1 = int(math.floor(right_edge))
+        i0 = math.ceil(left_edge)
+        i1 = math.floor(right_edge)
         if i1 - i0 < 2:
             amplitudes[k] = 0.0
             continue
@@ -606,5 +605,5 @@ def _high_band_energy_fraction(signal: np.ndarray) -> float:
     total = float(spectrum[1:].sum())
     if total <= 0.0:
         return 0.0
-    cut = int(math.floor(_HIGH_BAND_START_FRACTION * (spectrum.size - 1)))
+    cut = math.floor(_HIGH_BAND_START_FRACTION * (spectrum.size - 1))
     return float(spectrum[max(cut, 1) :].sum() / total)

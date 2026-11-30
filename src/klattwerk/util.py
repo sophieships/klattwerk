@@ -36,9 +36,7 @@ def write_wav(
     """Write mono float samples as 16-bit PCM WAV."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(
-        render_wav_bytes(samples, sample_rate, normalize=normalize, peak=peak)
-    )
+    path.write_bytes(render_wav_bytes(samples, sample_rate, normalize=normalize, peak=peak))
     return path
 
 
