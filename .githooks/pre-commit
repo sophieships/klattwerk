@@ -1,0 +1,9 @@
+#!/bin/bash
+# Git pre-commit hook: the static checks CI runs (`make check`: ruff check, ruff format
+# --check, mypy). `make sync` enables it with `git config core.hooksPath .githooks`.
+# The checks read the working tree, so unstaged edits count too.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+# Git exports GIT_DIR and GIT_INDEX_FILE to hooks; uv and the checks run without them.
+exec env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE make --no-print-directory check

@@ -1,12 +1,16 @@
-.PHONY: sync test test-serial lint package-smoke lite-wheel serve demo conformance calibrate calibrate-release release-report
+.PHONY: sync test test-serial check format package-smoke lite-wheel serve demo conformance calibrate calibrate-release release-report
 
 VALID_CASES ?= 200
 INVALID_CASES ?= 200
 RENDER_CASES ?= 20
 FULL_CALIBRATION ?= 0
 
+# The Python paths the static checks cover; CI and the pre-commit hook run `make check`.
+PY_PATHS := src tests tools python/klattwerk-analysis/src python/klattwerk-analysis/tests
+
 sync:
 	uv sync --all-extras
+	git config core.hooksPath .githooks
 
 test:
 	uv run pytest -q -n auto
@@ -14,8 +18,13 @@ test:
 test-serial:
 	uv run pytest -q
 
-lint:
-	uv run ruff check src tests tools python/klattwerk-analysis/src python/klattwerk-analysis/tests
+check:
+	uv run ruff check $(PY_PATHS)
+	uv run ruff format --check $(PY_PATHS)
+	uv run mypy
+
+format:
+	uv run ruff format $(PY_PATHS)
 
 package-smoke: lite-wheel
 	uv build --all-packages --out-dir dist
