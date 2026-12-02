@@ -51,12 +51,11 @@ make demo
 make serve  # http://127.0.0.1:8641
 ```
 
-Version 0.2.0 is a library release for authorized downstream consumers. It is distributed
-from this private repository—not PyPI—so install the immutable Git tag with existing
-GitHub credentials:
+Version 0.2.1 is a library release for downstream consumers. It is distributed
+from this repository—not PyPI—so install the immutable Git tag:
 
 ```bash
-uv add "klattwerk @ git+https://github.com/sophieships/klattwerk.git@v0.2.0"
+uv add "klattwerk @ git+https://github.com/sophieships/klattwerk.git@v0.2.1"
 ```
 
 Choose only the capability graph you need when constructing an install:
@@ -102,8 +101,8 @@ clean-room boundary, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Current release status
 
-The repository is a reference-platform MVP release candidate, not a public release.
-The private `v0.2.0` tag freezes the downstream library API; it does not assert that the
+The repository is a reference-platform MVP release candidate, not the MVP release.
+The `v0.2.1` tag freezes the downstream library API; it does not assert that the
 renderer has met the still-open MVP conformance claims.
 Release is blocked until all P1 entries in `release/blockers-v1.json` are closed, including
 pinned Praat execution, dynamic performance, safe five-formant observability, and independent
