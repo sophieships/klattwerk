@@ -454,6 +454,7 @@ prediction-error formulation, root interpretation, and the model-order cautions.
 **[CITED]** [PRAAT-FORMANT] — as documentation of practical Burg-analysis behavior
 (resampling to twice the ceiling, pre-emphasis, windowing, ceiling semantics). Manual, not
 source.
+`formants.py` also credits the lattice recursion to [BUR67], by way of [CHI78].
 
 Root conversion, used as published:
 
@@ -645,6 +646,46 @@ GitHub. <https://github.com/espeak-ng/klatt> (accessed 2026-08-01).
 Source of the `xoshiro256**` algorithm selected by ADR-002. Not in §18 of the source
 specification, which named the PRNG family without citing it.
 
+### Sources cited in code
+
+Module docstrings in `presets.py` and the analyzer's `formants.py` cite these sources,
+most by author and year only. They are listed here so that each of those citations
+resolves to one record.
+None is in §18 of the source specification, and the entries in §2–§9 do not classify the
+preset values that rest on them (see §11).
+
+**[HIL95]** J. Hillenbrand, L. A. Getty, M. J. Clark, and K. Wheeler, "Acoustic
+characteristics of American English vowels," *JASA*, vol. 97, no. 5, pp. 3099–3111, 1995.
+<https://doi.org/10.1121/1.411872>.
+The source `presets.py` names for its vowel formant table (Table V, men's and women's
+columns).
+
+**[PB52]** G. E. Peterson and H. L. Barney, "Control methods used in a study of the
+vowels," *JASA*, vol. 24, no. 2, pp. 175–184, 1952. <https://doi.org/10.1121/1.1906875>.
+The earlier vowel corpus that `presets.py` and `docs/SPEC.md` name as the alternative to
+[HIL95].
+
+**[FAN72]** G. Fant, "Vocal tract wall effects, losses, and resonance bandwidths,"
+*STL-QPSR*, vol. 13, nos. 2–3, pp. 28–52, 1972.
+<https://www.speech.kth.se/qpsr/1972/1972_13_2-3_028-052.pdf> (accessed 2026-12-08).
+`presets.py` cites "Fant (1972)" for its bandwidth rule without a title. This report is
+the presumed referent.
+
+**[HAN97]** H. M. Hanson, "Glottal characteristics of female speakers: Acoustic
+correlates," *JASA*, vol. 101, no. 1, pp. 466–481, 1997.
+<https://doi.org/10.1121/1.417991>.
+`presets.py` cites "Hanson 1997" for the wider first-formant bandwidth of breathy
+phonation without a title. This paper is the presumed referent.
+
+**[BUR67]** J. P. Burg, "Maximum entropy spectral analysis," paper presented at the 37th
+Annual International Meeting of the Society of Exploration Geophysicists, Oklahoma City,
+31 October 1967.
+The origin `formants.py` names for the Burg recursion, cited there by way of [CHI78].
+
+**[CHI78]** D. G. Childers, Ed., *Modern Spectrum Analysis*, IEEE Press Selected Reprint
+Series. New York: IEEE Press, 1978. ISBN 978-0-87942-107-6.
+The reprint collection through which `formants.py` cites [BUR67].
+
 ---
 
 ## 11. Gaps and open provenance items
@@ -653,9 +694,10 @@ Recorded rather than guessed. Each must be closed before the corresponding gate.
 
 | Item | Status | Closes at |
 |---|---|---|
-| Core software licence | **Open** — repository owner decides; see `THIRD_PARTY.md` §4 | Gate 0 |
-| Reference platform, CPython build, and CPU-feature policy | **Open** — no ADR yet | Gate 0 |
+| Core software licence | Closed — MIT, selected 2026-08-21 (D-054); see `THIRD_PARTY.md` §4 | Gate 0 |
+| Reference platform, CPython build, and CPU-feature policy | Closed by `specs/reference-platform-v1.md` (D-035) | Gate 0 |
 | PRNG test vectors | Closed by `fixtures/golden/rng-vectors-v1.json` | Gate 2 (PR 2.1) |
 | Kaiser decimator coefficient hash and design parameters | Closed by `fixtures/golden/decimator/` | Gate 1 (PR 1.3) |
 | Numeric tolerances for every metric | Initial voice tolerances frozen from the Gate 5 reduced calibration; remaining profile maps close in their owning gates | Gate 5–7 |
 | Edition-specific page offsets for [KLA80] and [KK90] pinpoints | To be confirmed against the copies actually used | Gate 0 |
+| Preset sources in `presets.py`: the [HIL95] Table V values, and which works "Fant (1972)" and "Hanson 1997" refer to | **Open** — compare the `presets.py` vowel table with [HIL95] Table V; confirm that [FAN72] and [HAN97] are the works the docstrings mean; classify the preset values in §2–§9 | Unassigned |
