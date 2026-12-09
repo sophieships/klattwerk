@@ -653,8 +653,8 @@ Recorded rather than guessed. Each must be closed before the corresponding gate.
 
 | Item | Status | Closes at |
 |---|---|---|
-| Core software licence | **Open** — repository owner decides; see `THIRD_PARTY.md` §4 | Gate 0 |
-| Reference platform, CPython build, and CPU-feature policy | **Open** — no ADR yet | Gate 0 |
+| Core software licence | Closed — MIT, selected 2026-08-21 (D-054); see `THIRD_PARTY.md` §4 | Gate 0 |
+| Reference platform, CPython build, and CPU-feature policy | Closed by `specs/reference-platform-v1.md` (D-035) | Gate 0 |
 | PRNG test vectors | Closed by `fixtures/golden/rng-vectors-v1.json` | Gate 2 (PR 2.1) |
 | Kaiser decimator coefficient hash and design parameters | Closed by `fixtures/golden/decimator/` | Gate 1 (PR 1.3) |
 | Numeric tolerances for every metric | Initial voice tolerances frozen from the Gate 5 reduced calibration; remaining profile maps close in their owning gates | Gate 5–7 |
