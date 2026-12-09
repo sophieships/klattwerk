@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: klattwerk
+abstract: "A modern Klatt-style parametric voice synthesizer with analysis-by-synthesis validation."
+authors:
+  - family-names: Oksen
+    given-names: Sophie
+repository-code: "https://github.com/sophieships/klattwerk"
+license: MIT
