@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 from click import unstyle
 from click.testing import Result
@@ -138,6 +139,27 @@ def test_render_rejects_bad_json(tmp_path: Path):
     result = runner.invoke(app, ["render", str(bad)])
     assert result.exit_code != 0
     assert "Could not load" in output_text(result)
+
+
+@pytest.mark.parametrize(
+    ("document", "error"),
+    [
+        ('{"duration": 0.1, "parameters": {"f0": [[0, 250]]}}', "'parameters'"),
+        ('{"duration": 0.1, "params": []}', '"params"'),
+        ('{"duration": 0.1, "params": {"gain": [[0, "NaN"]]}}', "must be finite"),
+    ],
+)
+def test_render_rejects_invalid_track(tmp_path: Path, document: str, error: str) -> None:
+    track_json = tmp_path / "track.json"
+    track_json.write_text(document)
+
+    result = runner.invoke(app, ["render", str(track_json)])
+
+    assert result.exit_code == 2
+    output = output_text(result)
+    assert "Could not load" in output
+    assert error in output
+    assert not track_json.with_suffix(".wav").exists()
 
 
 # --------------------------------------------------------------------------- #
