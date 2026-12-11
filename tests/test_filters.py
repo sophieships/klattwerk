@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from scipy.signal import lfilter, lfiltic, welch
 
+from independent.dsp_reference import cascade_frequency_response
 from klattwerk.filters import all_pole, apply_cascade, radiation, resonator_coeffs
 from klattwerk.params import SynthConfig
 
@@ -177,6 +178,30 @@ class TestApplyCascade:
             apply_cascade(np.zeros(100), formants, bandwidths[:, :4], config)
         with pytest.raises(ValueError, match="x must be one-dimensional"):
             apply_cascade(np.zeros((10, 2)), formants, bandwidths, config)
+
+
+@pytest.mark.parametrize("sample_rate", [44100, 48000])
+def test_impulse_matches_cascade_and_radiation_transfer_functions(sample_rate: int) -> None:
+    # The slowest section (60 Hz bandwidth) has decayed below roundoff by this length.
+    n_samples = 16384
+    impulse = _impulse(n_samples)
+    frequencies = np.fft.rfftfreq(n_samples, 1.0 / sample_rate)
+    formants = np.array([[700.0, 1100.0, 2500.0, 3300.0, 4500.0]])
+    bandwidths = np.array([[60.0, 90.0, 120.0, 180.0, 250.0]])
+    cascaded = apply_cascade(impulse, formants, bandwidths, SynthConfig(sample_rate=sample_rate))
+
+    cascade_response = cascade_frequency_response(
+        formants[0], bandwidths[0], sample_rate, frequencies
+    )
+    radiation_response = -np.expm1(-2j * np.pi * frequencies / sample_rate)
+    for stage, signal, expected in (
+        ("cascade", cascaded, cascade_response),
+        ("radiation", radiation(impulse), radiation_response),
+        ("radiated cascade", radiation(cascaded), cascade_response * radiation_response),
+    ):
+        measured = np.fft.rfft(signal)
+        # The absolute tolerance covers FFT roundoff in strongly attenuated bins.
+        np.testing.assert_allclose(measured, expected, rtol=1e-10, atol=2e-14, err_msg=stage)
 
 
 class TestRadiation:

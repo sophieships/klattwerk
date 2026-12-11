@@ -132,6 +132,20 @@ class TestNoiseOnly:
         json.dumps(noise_result.to_document(), allow_nan=False)
 
 
+def test_silence_formant_details_are_read_only_and_serialize() -> None:
+    result = analyze(np.zeros(_FS // 10), _FS)
+    formants = result.formants
+    for slot in (*formants.frequencies, *formants.bandwidths):
+        assert slot.status == "inconclusive"
+        with pytest.raises(TypeError):
+            slot.details["reason"] = math.nan  # type: ignore[index]
+
+    document = json.loads(json.dumps(result.to_document(), allow_nan=False))
+    estimates = document["estimates"]["formants"]
+    for slot in (*estimates["frequencies_hz"], *estimates["bandwidths_hz"]):
+        assert slot["details"]["reason"] == "silent signal"
+
+
 @pytest.fixture(scope="module")
 def nan_result() -> AnalysisResult:
     return analyze(np.full(_FS // 10, np.nan), _FS)
