@@ -175,6 +175,27 @@ def test_bad_mode_is_422(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("endpoint", ["/api/synthesize", "/api/analyze"])
+@pytest.mark.parametrize(
+    ("payload", "location"),
+    [
+        ('{"duration": "NaN"}', ["body", "duration"]),
+        ('{"duration": 1e400}', ["body", "duration"]),
+        ('{"duration": 0}', ["body", "duration"]),
+        ('{"duration": -0.1}', ["body", "duration"]),
+        ('{"overrides": {"gain": "NaN"}}', ["body", "overrides", "gain"]),
+        ('{"overrides": {"gain": -Infinity}}', ["body", "overrides", "gain"]),
+    ],
+)
+def test_invalid_render_numbers_are_422(
+    client: TestClient, endpoint: str, payload: str, location: list[str]
+) -> None:
+    response = client.post(endpoint, content=payload, headers={"Content-Type": "application/json"})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == location
+
+
 def test_duration_clamped_high(client: TestClient) -> None:
     response = client.post("/api/synthesize", json=_body(duration=42.0))
     data, _ = _read_wav(response.content)

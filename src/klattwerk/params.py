@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import itertools
 import json
-from collections.abc import Sequence
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import cast
@@ -99,6 +100,8 @@ class Curve:
     def __post_init__(self) -> None:
         if not self.points:
             raise ValueError("Curve needs at least one point")
+        if any(not math.isfinite(t) or not math.isfinite(v) for t, v in self.points):
+            raise ValueError("Curve point times and values must be finite")
         times = [t for t, _ in self.points]
         if any(b < a for a, b in itertools.pairwise(times)):
             raise ValueError("Curve points must be sorted by time")
@@ -119,6 +122,10 @@ class ParamTrack:
 
     duration: float
     curves: dict[str, Curve] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.duration) or self.duration <= 0:
+            raise ValueError("Track duration must be finite and positive")
 
     @classmethod
     def steady(cls, duration: float, **params: float) -> ParamTrack:
@@ -158,8 +165,18 @@ class ParamTrack:
     @classmethod
     def from_json(cls, text: str) -> ParamTrack:
         payload = json.loads(text)
+        if not isinstance(payload, Mapping):
+            raise ValueError("Track JSON must be an object")
+        unknown_keys = payload.keys() - {"duration", "params"}
+        if unknown_keys:
+            names = ", ".join(repr(key) for key in sorted(unknown_keys))
+            raise ValueError(f"Unknown track JSON keys: {names}")
+        params = payload.get("params", {})
+        if not isinstance(params, Mapping):
+            raise ValueError('Track JSON "params" must be an object')
+
         track = cls(duration=float(payload["duration"]))
-        for name, points in payload.get("params", {}).items():
+        for name, points in params.items():
             track.set(name, [(float(t), float(v)) for t, v in points])
         return track
 
