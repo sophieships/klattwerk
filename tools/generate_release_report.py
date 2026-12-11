@@ -45,15 +45,16 @@ def _git(*args: str) -> str:
 
 def _run_check(check: Check) -> dict[str, Any]:
     started = time.monotonic()
+    clean_env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
     completed = subprocess.run(
         check.command,
         cwd=ROOT,
         capture_output=True,
         text=True,
-        env={**os.environ, **DETERMINISTIC_ENV},
+        env={**clean_env, **DETERMINISTIC_ENV},
     )
     output = (completed.stdout + completed.stderr).strip().splitlines()
-    return {
+    result = {
         "id": check.check_id,
         "command": list(check.command),
         "status": "pass" if completed.returncode == 0 else "fail",
@@ -61,6 +62,27 @@ def _run_check(check: Check) -> dict[str, Any]:
         "duration_s": round(time.monotonic() - started, 3),
         "output_tail": output[-20:],
     }
+    if check.check_id == "determinism-repeat":
+        prefix = "determinism: "
+        evidence = next(
+            (json.loads(line.removeprefix(prefix)) for line in output if line.startswith(prefix)),
+            None,
+        )
+        result["determinism"] = evidence
+        if evidence is None:
+            result["status"] = "fail"
+            result["output_tail"] = [*output[-19:], "Determinism mode was not reported."]
+        elif (
+            evidence.get("collect_only")
+            or int(evidence.get("passed", 0)) <= 0
+            or int(evidence.get("failed", 0)) != 0
+        ):
+            result["status"] = "fail"
+            result["output_tail"] = [
+                *output[-19:],
+                "Determinism check did not execute and pass tests.",
+            ]
+    return result
 
 
 def _checks(
@@ -87,12 +109,8 @@ def _checks(
             ),
         ),
         Check(
-            "package-build",
-            ("uv", "build", "--all-packages", "--out-dir", str(release / "dist")),
-        ),
-        Check(
             "package-smoke",
-            ("uv", "run", "python", "tools/package_smoke.py", str(release / "dist")),
+            ("make", "package-smoke", f"DIST_DIR={release / 'dist'}"),
         ),
         Check(
             "conformance",
@@ -140,6 +158,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- Commit: `{report['git']['commit']}`",
         f"- Generated: {report['generated_at_utc']}",
         f"- Candidate checks passed: **{str(report['candidate_checks_passed']).lower()}**",
+        f"- Exact reference verified: **{str(report['exact_reference_verified']).lower()}**",
         f"- Public release ready: **{str(report['public_release_ready']).lower()}**",
         f"- Open P1 blockers: **{report['open_p1_blockers']}**",
         "",
@@ -149,7 +168,10 @@ def render_markdown(report: dict[str, Any]) -> str:
         "|---|---|---:|",
     ]
     for check in report["checks"]:
-        lines.append(f"| `{check['id']}` | {check['status']} | {check['duration_s']:.3f} s |")
+        status = check["status"]
+        if evidence := check.get("determinism"):
+            status = f"{status} ({evidence['mode']})"
+        lines.append(f"| `{check['id']}` | {status} | {check['duration_s']:.3f} s |")
     lines.extend(["", "## Open blockers", ""])
     for blocker in report["blockers"]:
         if blocker["status"] == "open":
@@ -174,11 +196,20 @@ def generate_report(
     full_calibration: bool,
     skip_checks: bool = False,
 ) -> dict[str, Any]:
+    output_dir = output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     blockers = json.loads(BLOCKERS_PATH.read_text(encoding="utf-8"))["blockers"]
     planned_checks = _checks(valid_count, invalid_count, render_count, output_dir, full_calibration)
     checks = [] if skip_checks else [_run_check(check) for check in planned_checks]
     candidate_passed = bool(checks) and all(check["status"] == "pass" for check in checks)
+    exact_reference_verified = any(
+        check["status"] == "pass"
+        and check.get("determinism") is not None
+        and check["determinism"]["mode"] == "exact"
+        and not check["determinism"].get("collect_only")
+        and int(check["determinism"].get("passed", 0)) > 0
+        for check in checks
+    )
     open_p1 = sum(
         blocker["severity"] == "P1" and blocker["status"] == "open" for blocker in blockers
     )
@@ -216,8 +247,9 @@ def generate_report(
         },
         "checks": checks,
         "candidate_checks_passed": candidate_passed,
+        "exact_reference_verified": exact_reference_verified,
         "open_p1_blockers": open_p1,
-        "public_release_ready": candidate_passed and open_p1 == 0,
+        "public_release_ready": candidate_passed and exact_reference_verified and open_p1 == 0,
         "blockers": blockers,
     }
     json_path = output_dir / "release-report.json"
@@ -250,6 +282,7 @@ def main() -> None:
         json.dumps(
             {
                 "candidate_checks_passed": report["candidate_checks_passed"],
+                "exact_reference_verified": report["exact_reference_verified"],
                 "open_p1_blockers": report["open_p1_blockers"],
                 "public_release_ready": report["public_release_ready"],
                 "report": str(args.output / "release-report.json"),

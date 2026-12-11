@@ -95,6 +95,11 @@ described as passes.
 | independent analyzer | `klattwerk-analyze` | estimate metrics from audio without targets |
 | validator | `klattwerk-validate` | compare estimates, run suites/sweeps/fuzz, write evidence |
 
+When running installed commands that write render manifests, set `KLATTWERK_GIT_COMMIT`
+to the commit used to build the renderer and `KLATTWERK_DEPENDENCY_LOCK_SHA256` to the
+SHA-256 of the lockfile used to install its dependencies. Source checkouts detect both
+values directly.
+
 The stable model contract is [specs/model-v1.md](specs/model-v1.md); architecture and
 module contracts are in [docs/SPEC.md](docs/SPEC.md). Contribution rules, including the
 clean-room boundary, are in [CONTRIBUTING.md](CONTRIBUTING.md).
