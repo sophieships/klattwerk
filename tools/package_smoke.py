@@ -6,7 +6,10 @@ The NumPy-only ``klattwerk-lite`` wheel is expected in ``DIST_DIR/lite`` (``make
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -175,6 +178,7 @@ def run_smoke(dist_dir: Path) -> None:
         raise RuntimeError(f"expected two workspace wheels in {dist_dir}, found {len(wheels)}")
     core_wheel = next(wheel for wheel in wheels if wheel.name.startswith("klattwerk-0"))
     analysis_wheel = next(wheel for wheel in wheels if wheel.name.startswith("klattwerk_analysis-"))
+    repo = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="klattwerk-package-smoke-") as temp:
         environment = Path(temp) / "venv"
         subprocess.run(["uv", "venv", str(environment)], check=True)
@@ -219,6 +223,22 @@ def run_smoke(dist_dir: Path) -> None:
                     f"stdout={result.stdout}\nstderr={result.stderr}"
                 )
 
+        constraints = Path(temp) / "constraints.txt"
+        subprocess.run(
+            [
+                "uv",
+                "export",
+                "--locked",
+                "--all-extras",
+                "--no-emit-workspace",
+                "--no-hashes",
+                "--quiet",
+                "--output-file",
+                str(constraints),
+            ],
+            cwd=repo,
+            check=True,
+        )
         subprocess.run(
             [
                 "uv",
@@ -226,6 +246,8 @@ def run_smoke(dist_dir: Path) -> None:
                 "install",
                 "--python",
                 str(python),
+                "--constraints",
+                str(constraints),
                 f"{core_wheel}[lab,validate]",
                 str(analysis_wheel),
                 "httpx",
@@ -234,6 +256,7 @@ def run_smoke(dist_dir: Path) -> None:
         )
         for command in ("klattwerk-render", "klattwerk-analyze", "klattwerk-validate"):
             subprocess.run([str(bin_dir / f"{command}{suffix}"), "--help"], check=True)
+        assert_validation_case(bin_dir / f"klattwerk-validate{suffix}", Path(temp), repo)
         subprocess.run(
             [
                 str(python),
@@ -244,6 +267,43 @@ def run_smoke(dist_dir: Path) -> None:
             ],
             check=True,
         )
+
+
+def assert_validation_case(command: Path, work_dir: Path, repo: Path) -> None:
+    fixture = "v-a-minimal-constant-48k.yaml"
+    shutil.copyfile(repo / "fixtures" / "voices" / fixture, work_dir / fixture)
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    lock_hash = hashlib.sha256((repo / "uv.lock").read_bytes()).hexdigest()
+    isolated_env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP"}
+    }
+    isolated_env.update(
+        {
+            "PYTHONNOUSERSITE": "1",
+            "KLATTWERK_GIT_COMMIT": commit,
+            "KLATTWERK_DEPENDENCY_LOCK_SHA256": lock_hash,
+        }
+    )
+    subprocess.run(
+        [str(command), "case", fixture, "--output", "case"],
+        cwd=work_dir,
+        env=isolated_env,
+        check=True,
+    )
+    case = work_dir / "case"
+    manifest_bytes = (case / "render.manifest.json").read_bytes()
+    manifest = json.loads(manifest_bytes)
+    report = json.loads((case / "validation.json").read_bytes())
+    wav_hash = hashlib.sha256((case / "render.wav").read_bytes()).hexdigest()
+    assert manifest["renderer"]["git_commit"] == commit
+    assert manifest["environment"]["dependency_lock_sha256"] == lock_hash
+    assert report["environment"]["dependency_lock_sha256"] == lock_hash
+    assert manifest["hashes"]["wav_sha256"] == report["hashes"]["wav_sha256"] == wav_hash
+    assert report["hashes"]["manifest_sha256"] == hashlib.sha256(manifest_bytes).hexdigest()
 
 
 def main() -> None:

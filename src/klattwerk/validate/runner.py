@@ -10,7 +10,7 @@ from typing import Any
 
 from klattwerk.model.manifest import build_manifest
 from klattwerk.model.render import render_voice
-from klattwerk.model.wav import write_float32_wav
+from klattwerk.model.wav import encode_float32_wav
 from klattwerk.spec import load_voice_spec
 from klattwerk_analysis import analyze_wav
 
@@ -48,15 +48,16 @@ def run_case(
     """Render, blindly analyze, compare, and archive one voice specification."""
     spec_path = Path(spec_path)
     destination = Path(output_dir)
-    destination.mkdir(parents=True, exist_ok=True)
     spec = load_voice_spec(spec_path)
     selected = profile_id or (spec.analysis_request.profile if spec.analysis_request else None)
     profile = load_profile(selected or "mvp-voice-safe-v1")
     rendered = render_voice(spec)
     wav_path = destination / "render.wav"
-    wav_bytes = write_float32_wav(wav_path, rendered.waveform, spec.render.sample_rate_hz)
+    wav_bytes = encode_float32_wav(rendered.waveform, spec.render.sample_rate_hz)
     manifest = build_manifest(spec, rendered, wav_bytes)
     manifest_bytes = _json_bytes(manifest)
+    destination.mkdir(parents=True, exist_ok=True)
+    wav_path.write_bytes(wav_bytes)
     (destination / "render.manifest.json").write_bytes(manifest_bytes)
 
     # The analyzer receives only the WAV and one generic, corpus-pinned profile.

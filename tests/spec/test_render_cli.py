@@ -22,8 +22,10 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
+from klattwerk.model import manifest as manifest_module
 from klattwerk.spec.canonical import canonicalize as canonical_text
 from klattwerk.spec.canonical import spec_sha256
 from klattwerk.spec.cli import app
@@ -97,6 +99,21 @@ def test_render_rejects_invalid_spec_with_exit_1(tmp_path) -> None:
     assert result.exit_code == 1
     assert not wav_path.exists()
     assert json.loads(result.stderr)["error"]["layer"] == "spec"
+
+
+def test_installed_render_leaves_no_wav_without_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(manifest_module, "_repo_root", lambda: None)
+    monkeypatch.delenv("KLATTWERK_GIT_COMMIT", raising=False)
+    wav_path = tmp_path / "voice.wav"
+
+    result = runner.invoke(app, ["render", str(VALID_SPEC), "--output", str(wav_path)])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, ValueError)
+    assert "set KLATTWERK_GIT_COMMIT" in str(result.exception)
+    assert not wav_path.exists()
 
 
 def test_dev_oversampling_is_refused_without_the_flag(tmp_path) -> None:

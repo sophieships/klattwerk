@@ -33,7 +33,7 @@ import typer
 from klattwerk.model.errors import ModelError, ModelErrorCode
 from klattwerk.model.manifest import build_manifest
 from klattwerk.model.render import render_voice
-from klattwerk.model.wav import write_float32_wav
+from klattwerk.model.wav import encode_float32_wav
 from klattwerk.spec.canonical import canonicalize as canonical_text
 from klattwerk.spec.canonical import spec_sha256
 from klattwerk.spec.errors import SpecError
@@ -161,13 +161,14 @@ def render(
         _fail_model(error)
         raise AssertionError("unreachable") from error
 
-    wav_bytes = write_float32_wav(output, result.waveform, spec.render.sample_rate_hz)
+    wav_bytes = encode_float32_wav(result.waveform, spec.render.sample_rate_hz)
     target = (
         manifest_path
         if manifest_path is not None
         else output.with_suffix(output.suffix + ".manifest.json")
     )
     manifest = build_manifest(spec, result, wav_bytes)
+    output.write_bytes(wav_bytes)
     target.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
         f"rendered {output} ({result.waveform.size} samples,"

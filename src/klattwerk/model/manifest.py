@@ -16,9 +16,8 @@ mismatch is a defect in one of the two frozen contracts.
 
 Environment identity is detected honestly: the threading policy reports whether the
 reference pin of ``specs/reference-platform-v1.md`` §4 is actually in force in this
-process, not what it is supposed to be. Renderer git commit and dependency-lock hash are
-detected from the source checkout when available and must be passed explicitly otherwise
-(an installed wheel has neither); guessing would defeat the manifest's purpose.
+process, not what it is supposed to be. The renderer commit and dependency-lock hash can
+come from a source checkout, explicit arguments, or the installed client's environment.
 """
 
 from __future__ import annotations
@@ -26,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -34,6 +34,7 @@ import numpy as np
 
 from klattwerk import __version__
 from klattwerk.spec.canonical import spec_sha256
+from klattwerk.spec.errors import SpecError, SpecErrorCode
 from klattwerk.spec.model import Trajectory, VoiceSpec
 from klattwerk.spec.schema import validate_render_manifest
 
@@ -75,7 +76,7 @@ def detect_renderer_identity() -> tuple[str, str | None]:
     -------
     tuple[str, str | None]
         ``(version, git_commit)``. The commit is ``None`` outside a git checkout —
-        callers must then supply it explicitly; it is never guessed.
+        callers must then supply it explicitly.
     """
     root = _repo_root()
     if root is None:
@@ -104,8 +105,7 @@ def detect_environment() -> dict[str, Any]:
     -------
     dict
         The manifest ``environment`` object, except ``dependency_lock_sha256`` is
-        absent when no ``uv.lock`` is present (installed wheel); callers must then
-        supply it explicitly.
+        absent when no ``uv.lock`` is present.
     """
     pinned = all(os.environ.get(name) == "1" for name in _THREAD_PIN_VARS)
     env: dict[str, Any] = {
@@ -135,6 +135,27 @@ def _stream_record(seed: int, name: str, values_consumed: int) -> dict[str, Any]
     }
 
 
+_COMMIT_RE = re.compile(r"\A[0-9a-f]{7,40}\Z")
+_SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+
+
+def _validate_provenance_values(commit: str, lock_hash: str) -> None:
+    if not _COMMIT_RE.fullmatch(commit):
+        raise SpecError(
+            SpecErrorCode.VALUE_OUT_OF_RANGE,
+            "/renderer/git_commit",
+            f"renderer git_commit must be 7-40 lowercase hex characters, got {commit!r}",
+            commit,
+        )
+    if not _SHA256_RE.fullmatch(lock_hash):
+        raise SpecError(
+            SpecErrorCode.VALUE_OUT_OF_RANGE,
+            "/environment/dependency_lock_sha256",
+            f"dependency_lock_sha256 must be 64 lowercase hex characters, got {lock_hash!r}",
+            lock_hash,
+        )
+
+
 def build_manifest(
     spec: VoiceSpec,
     result: RenderResult,
@@ -152,12 +173,13 @@ def build_manifest(
     result
         The completed render, carrying the source records the manifest reports.
     wav_bytes
-        The exact bytes of the written WAV artifact
-        (:func:`~klattwerk.model.wav.write_float32_wav` returns them).
+        The exact WAV artifact bytes.
     git_commit
-        Override for the renderer source commit; required when not in a git checkout.
+        Override for the renderer source commit. Installed clients can also set
+        ``KLATTWERK_GIT_COMMIT``.
     dependency_lock_sha256
-        Override for the lock-file hash; required when no ``uv.lock`` is present.
+        Override for the lockfile hash. Installed clients can also set
+        ``KLATTWERK_DEPENDENCY_LOCK_SHA256``.
 
     Returns
     -------
@@ -176,18 +198,25 @@ def build_manifest(
     version, detected_commit = detect_renderer_identity()
     commit = git_commit if git_commit is not None else detected_commit
     if commit is None:
+        commit = os.environ.get("KLATTWERK_GIT_COMMIT")
+    if commit is None:
         raise ValueError(
             "renderer git commit is not detectable outside a source checkout;"
-            " pass git_commit explicitly (charter §3.6: identity is never guessed)"
+            " set KLATTWERK_GIT_COMMIT or pass git_commit explicitly"
         )
     environment = detect_environment()
-    if dependency_lock_sha256 is not None:
-        environment["dependency_lock_sha256"] = dependency_lock_sha256
-    if "dependency_lock_sha256" not in environment:
+    lock_hash = dependency_lock_sha256
+    if lock_hash is None:
+        lock_hash = environment.get("dependency_lock_sha256")
+    if lock_hash is None:
+        lock_hash = os.environ.get("KLATTWERK_DEPENDENCY_LOCK_SHA256")
+    if lock_hash is None:
         raise ValueError(
             "dependency lock hash is not detectable without uv.lock;"
-            " pass dependency_lock_sha256 explicitly (charter §3.6)"
+            " set KLATTWERK_DEPENDENCY_LOCK_SHA256 or pass dependency_lock_sha256 explicitly"
         )
+    _validate_provenance_values(commit, lock_hash)
+    environment["dependency_lock_sha256"] = lock_hash
 
     fs = int(spec.render.sample_rate_hz)
     duration_s = float(spec.render.duration_s)
