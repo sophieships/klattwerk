@@ -22,6 +22,7 @@ be archived and compared without importing this package.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -38,6 +39,49 @@ _VALID_STATUSES: frozenset[str] = frozenset({"ok", "inconclusive", "failed"})
 #: Matches the default threshold of :meth:`FrameTrack.voiced_fraction` so the
 #: two views of a track agree by default.
 _CONFIDENT_THRESHOLD: float = 0.5
+
+
+class _FrozenDetails(Mapping[str, float | int | str]):
+    """Read-only, picklable mapping for validated diagnostic entries."""
+
+    __slots__ = ("_data",)
+
+    def __init__(self, entries: Mapping[str, float | int | str]) -> None:
+        self._data: dict[str, float | int | str] = dict(entries)
+
+    def __getitem__(self, key: str) -> float | int | str:
+        return self._data[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self._data!r})"
+
+    def copy(self) -> dict[str, float | int | str]:
+        return dict(self._data)
+
+    def __copy__(self) -> _FrozenDetails:
+        return self
+
+    def __deepcopy__(self, _memo: dict[int, Any]) -> _FrozenDetails:
+        return _FrozenDetails(self._data)
+
+    def __reduce__(self) -> tuple[type[_FrozenDetails], tuple[dict[str, float | int | str]]]:
+        return (_FrozenDetails, (dict(self._data),))
+
+    def __or__(self, other: object) -> dict[Any, Any]:
+        if isinstance(other, Mapping):
+            return {**self._data, **other}
+        return NotImplemented
+
+    def __ror__(self, other: object) -> dict[Any, Any]:
+        if isinstance(other, Mapping):
+            return {**other, **self._data}
+        return NotImplemented
 
 
 @dataclass(frozen=True)
@@ -66,9 +110,9 @@ class ScalarEstimate:
         Identifier of the estimator that produced this result, e.g.
         ``"yin-v1"``. Lets archived documents be traced to an algorithm
         version.
-    details : dict of str to float, int, or str
-        Numeric diagnostics and notes. Must be JSON-serializable: string
-        keys, and values restricted to finite floats, ints, or strings.
+    details : Mapping of str to float, int, or str
+        Numeric diagnostics and notes with string keys and finite floats,
+        ints, or strings as values. Stored as a read-only copy.
 
     Raises
     ------
@@ -81,7 +125,7 @@ class ScalarEstimate:
     confidence: float
     status: Status
     method: str
-    details: dict[str, float | int | str]
+    details: Mapping[str, float | int | str]
 
     def __post_init__(self) -> None:
         if self.status not in _VALID_STATUSES:
@@ -111,9 +155,10 @@ class ScalarEstimate:
                     '"inconclusive" or "failed" for unmeasurable quantities'
                 )
 
-        if not isinstance(self.details, dict):
-            raise ValueError(f"details must be a dict, got {type(self.details).__name__}")
-        for key, entry in self.details.items():
+        if not isinstance(self.details, Mapping):
+            raise ValueError(f"details must be a mapping, got {type(self.details).__name__}")
+        details = dict(self.details)
+        for key, entry in details.items():
             if not isinstance(key, str):
                 raise ValueError(f"details keys must be strings, got {key!r}")
             if isinstance(entry, bool) or not isinstance(entry, int | float | str):
@@ -124,6 +169,12 @@ class ScalarEstimate:
                 raise ValueError(
                     f"details[{key!r}] must be finite to stay JSON-serializable, got {entry!r}"
                 )
+        object.__setattr__(self, "details", _FrozenDetails(details))
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        for field_name, field_value in state.items():
+            object.__setattr__(self, field_name, field_value)
+        self.__post_init__()
 
     def to_document(self) -> dict[str, Any]:
         """Return a JSON-ready plain dict of this estimate.

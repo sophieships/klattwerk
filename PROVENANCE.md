@@ -94,6 +94,19 @@ code cannot detect a sign error in it.
 parameters. Sections are applied in ascending formant order. Neither is forced by [KLA80];
 both are frozen in `cascade-klatt-v1`.
 
+**[DERIVED]** For fixed formants, evaluate each conjugate pole pair on the unit circle
+with `u = exp(−j 2π f / fs)` and `D_k(u) = (1 − p_k u)(1 − conj(p_k) u)`.
+DC normalization gives `H_k = D_k(1) / D_k(u)`. The series response is
+`H_cascade = ∏_k H_k`. The lab engine's first difference has response
+`H_rad = 1 − u`, so the radiated cascade has response `H_rad H_cascade`.
+
+The lab filter oracle compares these complex responses against FFTs of unit impulse
+outputs for a five-formant vowel at 44.1 and 48 kHz. The complex comparison checks
+complex gain across the grid from DC through Nyquist, covering the DC zero of the
+first-difference radiation filter as well as formant peaks, valleys, and nonzero-bin
+phase. The parallel frication branch falls outside the MVP scope
+(`specs/charter-v1.md`, §4.2).
+
 **Explicit non-inference.** A cascade magnitude peak is not guaranteed to fall at the pole
 frequency of the section that produced it. [KLA80] p. 985 discusses linear-prediction
 checks producing extra or missing quasi-formants. Correctness of `F1..F5` is defined as

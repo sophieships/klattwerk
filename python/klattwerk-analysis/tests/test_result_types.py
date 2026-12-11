@@ -86,7 +86,7 @@ class TestScalarEstimate:
         with pytest.raises(ValueError, match="method"):
             make_estimate(method=bad)
 
-    def test_details_must_be_dict(self) -> None:
+    def test_details_must_be_mapping(self) -> None:
         with pytest.raises(ValueError, match="details"):
             make_estimate(details=[("k", 1)])
 
@@ -102,6 +102,45 @@ class TestScalarEstimate:
     def test_details_rejects_nonfinite_float(self) -> None:
         with pytest.raises(ValueError, match="finite"):
             make_estimate(details={"k": math.nan})
+
+    def test_caller_mutation_cannot_change_estimate_details(self) -> None:
+        import copy
+        import dataclasses
+        import pickle
+
+        diagnostics: dict[str, float | int | str] = {"lag_samples": 357}
+        estimate = make_estimate(details=diagnostics)
+        diagnostics["lag_samples"] = math.nan
+
+        assert estimate.details["lag_samples"] == 357
+        assert copy.deepcopy(estimate) == estimate
+        assert dataclasses.asdict(estimate)["details"] == {"lag_samples": 357}
+        for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
+            unpickled = pickle.loads(pickle.dumps(estimate, protocol=protocol))
+            assert unpickled == estimate
+            with pytest.raises(TypeError):
+                unpickled.details["lag_samples"] = math.nan  # type: ignore[index]
+
+        # Comparison and union operands must not receive a mutable backing dict.
+        class _Probe:
+            seen: object = None
+
+            def __eq__(self, other: object) -> bool:
+                self.seen = other
+                return False
+
+            def __ror__(self, other: object) -> dict[str, object]:
+                self.seen = other
+                return {}
+
+        probe = _Probe()
+        assert (estimate.details == probe) is False
+        assert not isinstance(probe.seen, dict)
+        _ = estimate.details | probe  # type: ignore[operator]
+        assert not isinstance(probe.seen, dict)
+
+        restored = json.loads(json.dumps(estimate.to_document(), allow_nan=False))
+        assert restored["details"]["lag_samples"] == 357
 
     def test_to_document_json_round_trip(self) -> None:
         est = make_estimate()
