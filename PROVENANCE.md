@@ -90,6 +90,13 @@ here because the analytic test suite computes poles by this route **without call
 production coefficient function**. A test that reuses the implementation's own coefficient
 code cannot detect a sign error in it.
 
+**[DERIVED]** For a single section, the squared magnitude of the denominator on the unit
+circle is a quadratic in `x = cos(ω)`. Factoring it using the conjugate poles gives
+`(1 + r² − 2rx cos θ)² − 4r²(1 − x²) sin² θ`. The response peak minimizes that quadratic
+at `x = (1 + r²) cos θ / (2r)`, clipped to `[-1, 1]`. The MVP oracle compares the measured
+peak with this prediction in Hz at the endpoints and midpoint of each F1–F5 lab control
+range, crossed with the endpoints and midpoint of its bandwidth range.
+
 **[CONVENTION]** `A = 1 − B_c − C` normalizes each section to unity gain at DC for fixed
 parameters. Sections are applied in ascending formant order. Neither is forced by [KLA80];
 both are frozen in `cascade-klatt-v1`.
