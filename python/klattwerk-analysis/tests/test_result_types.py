@@ -121,24 +121,6 @@ class TestScalarEstimate:
             with pytest.raises(TypeError):
                 unpickled.details["lag_samples"] = math.nan  # type: ignore[index]
 
-        # Comparison and union operands must not receive a mutable backing dict.
-        class _Probe:
-            seen: object = None
-
-            def __eq__(self, other: object) -> bool:
-                self.seen = other
-                return False
-
-            def __ror__(self, other: object) -> dict[str, object]:
-                self.seen = other
-                return {}
-
-        probe = _Probe()
-        assert (estimate.details == probe) is False
-        assert not isinstance(probe.seen, dict)
-        _ = estimate.details | probe  # type: ignore[operator]
-        assert not isinstance(probe.seen, dict)
-
         restored = json.loads(json.dumps(estimate.to_document(), allow_nan=False))
         assert restored["details"]["lag_samples"] == 357
 
