@@ -22,9 +22,11 @@ from typing import Literal
 
 import numpy as np
 import soundfile as sf
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
 from klattwerk import analyze, presets
 from klattwerk.params import DEFAULTS, PARAM_NAMES, ParamTrack, SynthConfig, VoiceProfile
@@ -84,9 +86,9 @@ class RenderRequest(BaseModel):
     mode: Literal["vowel", "morph"] = "vowel"
     voice: str = "masc"
     vowel: str = "a"
-    duration: float = 0.8
+    duration: FiniteFloat = Field(default=0.8, gt=0)
     seed: int = Field(default=0, ge=0)
-    overrides: dict[str, float] = Field(default_factory=dict)
+    overrides: dict[str, FiniteFloat] = Field(default_factory=dict)
     morph: MorphSpec | None = None
 
 
@@ -248,6 +250,12 @@ def create_app() -> FastAPI:
         ``uvicorn.run(create_app(), ...)``.
     """
     app = FastAPI(title="klattwerk control room", version="0.2.1")
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        """Serialize validation errors even when the rejected input contains NaN or infinity."""
+        detail = jsonable_encoder(exc.errors(), custom_encoder={float: _json_number})
+        return JSONResponse(status_code=422, content={"detail": detail})
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
