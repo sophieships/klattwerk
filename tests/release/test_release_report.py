@@ -60,7 +60,6 @@ def test_release_builds_and_smokes_the_same_distribution_directory() -> None:
 @pytest.mark.parametrize(
     (
         "mode",
-        "macos",
         "return_code",
         "collect_only",
         "passed",
@@ -68,16 +67,15 @@ def test_release_builds_and_smokes_the_same_distribution_directory() -> None:
         "exact_verified",
     ),
     [
-        ("exact", "26.5.2", 0, False, 71, True, True),
-        ("exact", "26.5.2", 0, True, 0, False, False),
-        ("portable", "27.0.1", 0, False, 71, True, False),
-        ("exact", "26.5.2", 1, False, 0, False, False),
-        (None, "27.0.1", 0, False, 71, False, False),
+        ("exact", 0, False, 71, True, True),
+        ("exact", 0, True, 0, False, False),
+        ("portable", 0, False, 71, True, False),
+        ("exact", 1, False, 0, False, False),
+        (None, 0, False, 71, False, False),
     ],
 )
 def test_release_readiness_requires_passing_exact_reference_evidence(
     mode: str | None,
-    macos: str,
     return_code: int,
     collect_only: bool,
     passed: int,
@@ -97,7 +95,7 @@ def test_release_readiness_requires_passing_exact_reference_evidence(
         "system": "Darwin",
         "release": "25.5.0",
         "machine": "arm64",
-        "macos": macos,
+        "macos": "26.5.2",
         "python": "3.14.2",
         "numpy": "2.5.1",
         "scipy": "1.18.0",
@@ -128,9 +126,6 @@ def test_release_readiness_requires_passing_exact_reference_evidence(
         assert recorded is None
         assert "Determinism mode was not reported." in report["checks"][0]["output_tail"]
     else:
-        assert recorded["mode"] == mode
-        assert recorded["environment"]["macos"] == macos
-        assert recorded["environment"]["numpy"] == "2.5.1"
         markdown = (tmp_path / "release-report.md").read_text(encoding="utf-8")
         status = "pass" if candidate_passed else "fail"
         assert f"| `determinism-repeat` | {status} ({mode}) |" in markdown

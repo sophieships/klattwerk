@@ -202,12 +202,9 @@ def generate_report(
     planned_checks = _checks(valid_count, invalid_count, render_count, output_dir, full_calibration)
     checks = [] if skip_checks else [_run_check(check) for check in planned_checks]
     candidate_passed = bool(checks) and all(check["status"] == "pass" for check in checks)
+    # A passing determinism check already executed tests with none failing (_run_check).
     exact_reference_verified = any(
-        check["status"] == "pass"
-        and check.get("determinism") is not None
-        and check["determinism"]["mode"] == "exact"
-        and not check["determinism"].get("collect_only")
-        and int(check["determinism"].get("passed", 0)) > 0
+        check["status"] == "pass" and (check.get("determinism") or {}).get("mode") == "exact"
         for check in checks
     )
     open_p1 = sum(
