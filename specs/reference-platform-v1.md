@@ -12,13 +12,16 @@ document does.
 
 | Component | Pinned value |
 |---|---|
-| Operating system | macOS 26.5.2, Darwin kernel 25.5.0 |
+| Operating system | macOS 27.0.1, Darwin kernel 27.0.0 |
 | Architecture | `arm64` (AArch64) |
 | CPU | Apple M2 Max |
 | Interpreter | CPython 3.14.2, built 2025-12-05, Clang 21.1.4, as provided by the uv-managed distribution |
 | NumPy | 2.5.1 |
 | SciPy | 1.18.0 |
 | Dependency set | exactly the resolution recorded in `uv.lock` |
+
+D-057 moved the operating system from macOS 26.5.2 (Darwin 25.5.0) on 2026-12-21. The
+checked-in golden hashes were made on 26.5.2 and match unchanged on 27.0.1.
 
 The dependency-lock SHA-256 is recorded in every render manifest and every validation
 report, so a result can always be traced to the resolution that produced it. It is
