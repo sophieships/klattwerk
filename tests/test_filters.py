@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
 import pytest
 from scipy.signal import lfilter, lfiltic, welch
 
+from independent.dsp_reference import cascade_frequency_response, pole_angle, pole_radius
 from klattwerk.filters import all_pole, apply_cascade, radiation, resonator_coeffs
 from klattwerk.params import SynthConfig
 
@@ -81,6 +83,43 @@ class TestSingleResonatorSpectrum:
         right = below[below > peak_idx].min()
         width = (right - left) * df
         assert 0.7 * bw < width < 1.3 * bw
+
+
+@pytest.mark.parametrize("sr", [44100, 48000])
+@pytest.mark.parametrize(
+    ("frequency_range", "bandwidth_range"),
+    [
+        pytest.param((200.0, 1100.0), (30.0, 250.0), id="F1"),
+        pytest.param((500.0, 3000.0), (40.0, 300.0), id="F2"),
+        pytest.param((1500.0, 3600.0), (60.0, 400.0), id="F3"),
+        pytest.param((2500.0, 4800.0), (100.0, 500.0), id="F4"),
+        pytest.param((3000.0, 5600.0), (100.0, 500.0), id="F5"),
+    ],
+)
+def test_resonator_poles_and_peak_across_lab_ranges(
+    sr: int, frequency_range: tuple[float, float], bandwidth_range: tuple[float, float]
+) -> None:
+    """Check the poles and isolated section peak from model-v1 §14 and PROVENANCE §2."""
+    config = SynthConfig(sample_rate=sr)
+    impulse = _impulse(16384)
+    fft_size = 2**18
+    bins = np.fft.rfftfreq(fft_size, 1.0 / sr)
+    for frequency, bandwidth in itertools.product(
+        np.linspace(*frequency_range, num=3), np.linspace(*bandwidth_range, num=3)
+    ):
+        radius = pole_radius(bandwidth, sr)
+        theta = pole_angle(frequency, sr)
+        _, b, c = resonator_coeffs(frequency, bandwidth, sr)
+        poles = np.roots([1.0, -b, -c])
+        assert np.all(np.abs(poles) < 1.0)
+        np.testing.assert_allclose(np.abs(poles), radius, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(np.abs(np.angle(poles)), theta, rtol=0, atol=1e-12)
+
+        peak_cosine = (1.0 + radius**2) * np.cos(theta) / (2.0 * radius)
+        expected_peak_hz = np.arccos(np.clip(peak_cosine, -1.0, 1.0)) * sr / (2.0 * np.pi)
+        response = apply_cascade(impulse, np.array([[frequency]]), np.array([[bandwidth]]), config)
+        peak_hz = bins[np.argmax(np.abs(np.fft.rfft(response, n=fft_size)))]
+        assert peak_hz == pytest.approx(expected_peak_hz, abs=0.1)
 
 
 class TestApplyCascade:
@@ -177,6 +216,30 @@ class TestApplyCascade:
             apply_cascade(np.zeros(100), formants, bandwidths[:, :4], config)
         with pytest.raises(ValueError, match="x must be one-dimensional"):
             apply_cascade(np.zeros((10, 2)), formants, bandwidths, config)
+
+
+@pytest.mark.parametrize("sample_rate", [44100, 48000])
+def test_impulse_matches_cascade_and_radiation_transfer_functions(sample_rate: int) -> None:
+    # The slowest section (60 Hz bandwidth) has decayed below roundoff by this length.
+    n_samples = 16384
+    impulse = _impulse(n_samples)
+    frequencies = np.fft.rfftfreq(n_samples, 1.0 / sample_rate)
+    formants = np.array([[700.0, 1100.0, 2500.0, 3300.0, 4500.0]])
+    bandwidths = np.array([[60.0, 90.0, 120.0, 180.0, 250.0]])
+    cascaded = apply_cascade(impulse, formants, bandwidths, SynthConfig(sample_rate=sample_rate))
+
+    cascade_response = cascade_frequency_response(
+        formants[0], bandwidths[0], sample_rate, frequencies
+    )
+    radiation_response = -np.expm1(-2j * np.pi * frequencies / sample_rate)
+    for stage, signal, expected in (
+        ("cascade", cascaded, cascade_response),
+        ("radiation", radiation(impulse), radiation_response),
+        ("radiated cascade", radiation(cascaded), cascade_response * radiation_response),
+    ):
+        measured = np.fft.rfft(signal)
+        # The absolute tolerance covers FFT roundoff in strongly attenuated bins.
+        np.testing.assert_allclose(measured, expected, rtol=1e-10, atol=2e-14, err_msg=stage)
 
 
 class TestRadiation:
