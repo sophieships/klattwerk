@@ -4,6 +4,7 @@ VALID_CASES ?= 200
 INVALID_CASES ?= 200
 RENDER_CASES ?= 20
 FULL_CALIBRATION ?= 0
+DIST_DIR ?= dist
 
 # The Python paths the static checks cover; CI and the pre-commit hook run `make check`.
 PY_PATHS := src tests tools python/klattwerk-analysis/src python/klattwerk-analysis/tests
@@ -27,12 +28,12 @@ format:
 	uv run ruff format $(PY_PATHS)
 
 package-smoke: lite-wheel
-	uv build --all-packages --out-dir dist
-	uv run python tools/package_smoke.py dist
+	uv build --all-packages --out-dir "$(DIST_DIR)"
+	uv run python tools/package_smoke.py "$(DIST_DIR)"
 
 lite-wheel:
-	rm -rf dist/lite
-	uv build --wheel python/klattwerk-lite --out-dir dist/lite
+	rm -rf "$(DIST_DIR)/lite"
+	uv build --wheel python/klattwerk-lite --out-dir "$(DIST_DIR)/lite"
 
 serve:
 	uv run klattwerk serve

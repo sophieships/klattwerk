@@ -28,6 +28,7 @@ import pytest
 from scipy.io import wavfile
 
 from klattwerk.model import constants
+from klattwerk.model import manifest as manifest_module
 from klattwerk.model.manifest import build_manifest, detect_renderer_identity
 from klattwerk.model.render import render_voice
 from klattwerk.model.resample import design_decimator
@@ -276,3 +277,17 @@ def test_manifest_identity_overrides_land_verbatim(tmp_path) -> None:
     version, commit = detect_renderer_identity()
     assert version == manifest["renderer"]["version"]
     assert commit is not None  # this test runs in the source checkout
+
+
+def test_installed_manifest_records_supplied_provenance(
+    perturbed_manifest_bundle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec, result, _, wav_bytes, _ = perturbed_manifest_bundle
+    monkeypatch.setattr(manifest_module, "_repo_root", lambda: None)
+    monkeypatch.setenv("KLATTWERK_GIT_COMMIT", "1234abc")
+    monkeypatch.setenv("KLATTWERK_DEPENDENCY_LOCK_SHA256", "a" * 64)
+
+    manifest = build_manifest(spec, result, wav_bytes)
+
+    assert manifest["renderer"]["git_commit"] == "1234abc"
+    assert manifest["environment"]["dependency_lock_sha256"] == "a" * 64
