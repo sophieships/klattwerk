@@ -731,6 +731,14 @@ def test_manifest_rejects_malformed_state_word() -> None:
         validate_render_manifest(doc)
 
 
+def test_manifest_rejects_commit_with_trailing_newline() -> None:
+    doc = manifest_example()
+    doc["renderer"]["git_commit"] = "1234abc\n"
+    with pytest.raises(SpecError) as info:
+        validate_render_manifest(doc)
+    assert info.value.pointer == "/renderer/git_commit"
+
+
 def test_report_example_validates() -> None:
     validate_validation_report(report_example())
 

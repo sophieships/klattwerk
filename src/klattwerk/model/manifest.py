@@ -25,7 +25,6 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
-import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -34,7 +33,6 @@ import numpy as np
 
 from klattwerk import __version__
 from klattwerk.spec.canonical import spec_sha256
-from klattwerk.spec.errors import SpecError, SpecErrorCode
 from klattwerk.spec.model import Trajectory, VoiceSpec
 from klattwerk.spec.schema import validate_render_manifest
 
@@ -135,27 +133,6 @@ def _stream_record(seed: int, name: str, values_consumed: int) -> dict[str, Any]
     }
 
 
-_COMMIT_RE = re.compile(r"\A[0-9a-f]{7,40}\Z")
-_SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
-
-
-def _validate_provenance_values(commit: str, lock_hash: str) -> None:
-    if not _COMMIT_RE.fullmatch(commit):
-        raise SpecError(
-            SpecErrorCode.VALUE_OUT_OF_RANGE,
-            "/renderer/git_commit",
-            f"renderer git_commit must be 7-40 lowercase hex characters, got {commit!r}",
-            commit,
-        )
-    if not _SHA256_RE.fullmatch(lock_hash):
-        raise SpecError(
-            SpecErrorCode.VALUE_OUT_OF_RANGE,
-            "/environment/dependency_lock_sha256",
-            f"dependency_lock_sha256 must be 64 lowercase hex characters, got {lock_hash!r}",
-            lock_hash,
-        )
-
-
 def build_manifest(
     spec: VoiceSpec,
     result: RenderResult,
@@ -215,7 +192,6 @@ def build_manifest(
             "dependency lock hash is not detectable without uv.lock;"
             " set KLATTWERK_DEPENDENCY_LOCK_SHA256 or pass dependency_lock_sha256 explicitly"
         )
-    _validate_provenance_values(commit, lock_hash)
     environment["dependency_lock_sha256"] = lock_hash
 
     fs = int(spec.render.sample_rate_hz)

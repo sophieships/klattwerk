@@ -30,6 +30,7 @@ from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+from jsonschema.validators import extend
 
 from klattwerk._resources import locate_resource_dir
 from klattwerk.spec.errors import SpecError, SpecErrorCode
@@ -61,11 +62,25 @@ def _cached_schema(filename: str) -> dict[str, Any]:
     return _load_schema(filename)
 
 
+def _pattern(
+    validator: Any, pattern: str, instance: Any, schema: Mapping[str, Any]
+) -> Iterator[ValidationError]:
+    """Apply ``pattern`` with JSON Schema's ``$``, which matches only at the end of input.
+
+    Python's ``$`` also matches before a trailing newline.
+    """
+    if isinstance(instance, str) and not re.search(re.sub(r"\$$", r"\\Z", pattern), instance):
+        yield ValidationError(f"{instance!r} does not match {pattern!r}")
+
+
+_SchemaValidator = extend(Draft202012Validator, {"pattern": _pattern})  # type: ignore[no-untyped-call]
+
+
 @functools.cache
-def _cached_validator(filename: str) -> Draft202012Validator:
+def _cached_validator(filename: str) -> Any:
     schema = _cached_schema(filename)
-    Draft202012Validator.check_schema(schema)
-    return Draft202012Validator(schema)
+    _SchemaValidator.check_schema(schema)
+    return _SchemaValidator(schema)
 
 
 def voice_schema() -> dict[str, Any]:
