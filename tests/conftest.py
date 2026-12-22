@@ -19,9 +19,9 @@ _THREAD_PIN_KEYS = (
 )
 _REFERENCE_ENVIRONMENT = {
     "system": "Darwin",
-    "release": "25.5.0",
+    "release": "27.0.0",
     "machine": "arm64",
-    "macos": "26.5.2",
+    "macos": "27.0.1",
     "python": "3.14.2",
     "numpy": "2.5.1",
     "scipy": "1.18.0",

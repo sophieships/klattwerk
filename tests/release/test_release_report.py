@@ -93,9 +93,9 @@ def test_release_readiness_requires_passing_exact_reference_evidence(
     monkeypatch.setattr(MODULE, "_git", lambda *_: "")
     environment = {
         "system": "Darwin",
-        "release": "25.5.0",
+        "release": "27.0.0",
         "machine": "arm64",
-        "macos": "26.5.2",
+        "macos": "27.0.1",
         "python": "3.14.2",
         "numpy": "2.5.1",
         "scipy": "1.18.0",

@@ -85,6 +85,7 @@ written · **R** = repository-level choice made during Gate 0 with no ADR.
 | D-054 | 2026-08-21 | The owner selects MIT for klattwerk and klattwerk-analysis. The release graph is compatible with MIT. `soundfile` dynamically loads its bundled LGPL-2.1-or-later libsndfile; distributing that unmodified dynamic library is accepted provided its LGPL notice and relinking rights travel with any bundled environment, container, or frozen binary | repository owner | R | `LICENSE`, `THIRD_PARTY.md` §3–4, issue #1 |
 | D-055 | 2026-08-23 | Version 0.2.0 is a downstream library release distributed from the private repository by the `v0.2.0` Git tag. The repository remains private and neither distribution is published to PyPI; consumers therefore require authorized GitHub access. This library tag does not close or weaken the renderer-conformance release blockers | repository owner | R | `v0.2.0`, issue #4, `release/blockers-v1.json` |
 | D-056 | 2026-10-14 | Amends D-055. The NumPy-only `klattwerk-lite` distribution (import package `klattwerk`, built by `make lite-wheel`), which holds only the MVP render modules (`__init__`, `params`, `presets`, `synth`, `source`, `filters`, `util`), may ship in vocal-analyzer's browser release on Cloudflare Pages, where anyone who can load that app can download it. The repository stays private and neither full distribution is published to PyPI. The conformance engine, analysis code, CLIs and control room are not part of that wheel | repository owner | R | fermplot-redesign #1033 item 6, option (a); vocal-analyzer #483 |
+| D-057 | 2026-12-21 | Amends D-035. The designated reference build moves from macOS 26.5.2 to macOS 27.0.1 (Darwin 27.0.0); every other component is unchanged. With exact comparison forced on 27.0.1, all 38 golden-render and resampler tests pass against the unmodified hashes, so no golden artifact or model version changes | repository owner | R | `specs/reference-platform-v1.md` §1 |
 
 ---
 
@@ -96,7 +97,7 @@ asserted while any of them is unresolved.
 | # | Question | Owner | Blocking |
 |---|---|---|---|
 | ~~O-001~~ | **Resolved 2026-08-21** by D-054 — MIT applies to both distributions; the libsndfile LGPL-2.1-or-later dynamic-linking obligations are accepted and recorded | repository owner | closed |
-| ~~O-002~~ | **Resolved 2026-08-02** by `specs/reference-platform-v1.md` §1 — macOS 26.5.2 / arm64 / Apple M2 Max, CPython 3.14.2, NumPy 2.5.1, SciPy 1.18.0, `uv.lock` resolution | coordinator | closed |
+| ~~O-002~~ | **Resolved 2026-08-02** by `specs/reference-platform-v1.md` §1, amended by D-057 — macOS 27.0.1 / arm64 / Apple M2 Max, CPython 3.14.2, NumPy 2.5.1, SciPy 1.18.0, `uv.lock` resolution | coordinator | closed |
 | ~~O-003~~ | **Resolved 2026-08-02** by `specs/reference-platform-v1.md` §3–4 — binary64 throughout, no reassociation or FMA contraction under CPython, explicitly ordered accumulation where reduction order is contractual, single-threaded BLAS/FFT for reference runs | coordinator | closed |
 | ~~O-004~~ | **Resolved 2026-08-04** by the versioned profile catalog and D-045/D-046 | coordinator | closed |
 | O-005 | **Edition-specific page offsets** for the [KLA80] and [KK90] pinpoints in `specs/reading-packet-v1.md`, confirmed against the copies actually used | scientific-spec owner | Gate 1 |
