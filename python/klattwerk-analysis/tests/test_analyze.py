@@ -42,6 +42,12 @@ def _voiced_signal(duration_s: float = 1.0, noise_rms: float = 5e-4, seed: int =
     return x
 
 
+def _pulse_train(f0_hz: float, duration_s: float = 1.0) -> np.ndarray:
+    x = np.zeros(round(duration_s * _FS), dtype=np.float64)
+    x[:: round(_FS / f0_hz)] = 0.5
+    return x
+
+
 def _noise_signal(duration_s: float = 1.0, seed: int = 11) -> np.ndarray:
     rng = np.random.default_rng(seed)
     return 0.1 * rng.standard_normal(round(duration_s * _FS))
@@ -291,3 +297,20 @@ class TestDocumentContract:
         doc_a.pop("profile")
         doc_b.pop("profile")
         assert json.dumps(doc_a, sort_keys=True) == json.dumps(doc_b, sort_keys=True)
+
+
+class TestF0SearchRange:
+    """The F0 summary refuses a median at the edge of the profile's own range."""
+
+    def test_value_inside_a_custom_range_is_reported(self) -> None:
+        # 50 Hz is the default range's lower edge and well inside this one.
+        result = analyze(_pulse_train(50.0), _FS, AnalysisProfile(f0_min_hz=30.0, f0_max_hz=300.0))
+        assert result.f0.status == "ok", result.f0.details
+        assert result.f0.value == pytest.approx(50.0, rel=0.01)
+
+    def test_value_at_a_custom_edge_is_refused(self) -> None:
+        # 140 Hz is far from the default edges and within 1% of this maximum.
+        result = analyze(_voiced_signal(), _FS, AnalysisProfile(f0_min_hz=50.0, f0_max_hz=141.0))
+        assert result.f0.status == "inconclusive"
+        assert result.f0.details["at_search_boundary"] == 1
+        assert result.f0.details["candidate_f0_hz"] == pytest.approx(140.0, rel=0.01)

@@ -401,7 +401,11 @@ def analyze(
         f0_min_hz=active_profile.f0_min_hz,
         f0_max_hz=active_profile.f0_max_hz,
     )
-    f0 = summarize_f0(f0_track)
+    f0 = summarize_f0(
+        f0_track,
+        f0_min_hz=active_profile.f0_min_hz,
+        f0_max_hz=active_profile.f0_max_hz,
+    )
     voiced_fraction = f0_track.voiced_fraction()
     f0_prior = f0.value if f0.status == "ok" else None
 
